@@ -1,0 +1,12 @@
+[package]
+name = "redline-cert"
+description = "Interval certificates for the suffix-insertion threat model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redline-model.workspace = true
+
+[dev-dependencies]
+redline-attack.workspace = true

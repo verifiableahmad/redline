@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+# Dependency policy (docs/PLAN.md §9): std only. No external crates.
+[workspace.dependencies]
+redline-model = { path = "crates/redline-model" }
+redline-cert = { path = "crates/redline-cert" }
+redline-attack = { path = "crates/redline-attack" }
+redline-data = { path = "crates/redline-data" }
+redline-train = { path = "crates/redline-train" }
+redline-crypto = { path = "crates/redline-crypto" }
+redline-circuit = { path = "crates/redline-circuit" }
+redline-ligero = { path = "crates/redline-ligero" }
+
+[profile.release]
+debug = 1

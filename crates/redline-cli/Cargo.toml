@@ -1,0 +1,20 @@
+[package]
+name = "redline-cli"
+description = "redline: certify, attack and bracket guard models"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "redline"
+path = "src/main.rs"
+
+[dependencies]
+redline-model.workspace = true
+redline-cert.workspace = true
+redline-attack.workspace = true
+redline-data.workspace = true
+redline-train.workspace = true
+redline-circuit.workspace = true
+redline-crypto.workspace = true
+redline-ligero.workspace = true

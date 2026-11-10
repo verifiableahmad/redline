@@ -1,0 +1,14 @@
+[package]
+name = "redline-ligero"
+description = "Ligero-style zero-knowledge argument over Goldilocks, with reusable weight commitments"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redline-crypto.workspace = true
+redline-circuit.workspace = true
+
+[dev-dependencies]
+redline-model.workspace = true
+redline-cert.workspace = true

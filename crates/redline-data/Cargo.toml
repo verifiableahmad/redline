@@ -1,0 +1,9 @@
+[package]
+name = "redline-data"
+description = "Labeled prompt datasets: TSV format and a synthetic injection generator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redline-model.workspace = true

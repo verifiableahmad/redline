@@ -1,0 +1,13 @@
+[package]
+name = "redline-train"
+description = "From-scratch training and quantization of the Redline guard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redline-model.workspace = true
+redline-data.workspace = true
+
+[dev-dependencies]
+redline-cert.workspace = true

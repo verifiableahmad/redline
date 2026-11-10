@@ -1,0 +1,10 @@
+name = "redline"
+version = "0.1.0"
+defaultTargets = ["Redline", "redline-lean"]
+
+[[lean_lib]]
+name = "Redline"
+
+[[lean_exe]]
+name = "redline-lean"
+root = "Main"

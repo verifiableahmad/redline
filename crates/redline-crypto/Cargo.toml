@@ -1,0 +1,6 @@
+[package]
+name = "redline-crypto"
+description = "From-scratch primitives: Goldilocks field, cubic extension, NTT, SHA-256, Merkle trees, Fiat-Shamir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true

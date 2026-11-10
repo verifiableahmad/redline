@@ -1,0 +1,13 @@
+[package]
+name = "redline-circuit"
+description = "Constraint system, gadgets and the Redline circuits (certificate, verdict)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redline-crypto.workspace = true
+redline-model.workspace = true
+
+[dev-dependencies]
+redline-cert.workspace = true

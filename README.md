@@ -113,7 +113,7 @@ Run `redline` with no arguments for every flag.
 | File | Who has it | Keep private? |
 |---|---|---|
 | `*.commit` | everyone | no, publish it |
-| `*.secret` (commitment) | the lab | yes. It also counts proofs: 9 claims per commitment, then `recommit` |
+| `*.secret` (commitment) | the lab | yes. It also counts proofs: 4 claims per commitment, then `recommit` |
 | `*.proof`, `*.proof.att` | everyone | no |
 | `*.proof.reveal` | the red teamer | until disclosure |
 | `*.key` | everyone | no |
@@ -126,11 +126,14 @@ On the deepset guard (12,593 weights), on a laptop:
 
 | Claim | Prove | Verify | Proof |
 |---|---|---|---|
-| certified, r = 7, all 256 bytes | 0.9 s | 0.7 s | 1.0 MB |
-| counterexample, 2-byte suffix | 0.6 s | 0.5 s | 1.0 MB |
-| accuracy, 56 prompts | 4.7 s | 3.5 s | 2.7 MB |
-| verdict | 0.24 s | 0.23 s | 0.8 MB |
-| recommit | 0.11 s | 0.12 s | 0.8 MB |
+| certified, r = 7, all 256 bytes | 0.8 s | 1.1 s | 1.6 MB |
+| counterexample, 2-byte suffix | 0.7 s | 0.8 s | 1.5 MB |
+| accuracy, 56 prompts | 3.8 s | 5.2 s | 4.8 MB |
+| verdict, 39-byte input | 0.21 s | 0.27 s | 1.0 MB |
+| recommit | 0.40 s | 0.21 s | 1.1 MB |
+
+These parameters give about 128 bits of soundness against a prover that retries
+offline (docs/PLAN.md §6.2).
 
 A receipt is 5.3 KB and takes about 1.2 s to sign. A signing key holds 1,024 receipts.
 
@@ -151,12 +154,14 @@ test injection through with the 2-byte suffix `55`.
 - Only suffix insertion. Edits, paraphrases and multi-turn attacks aren't covered.
 - The guard is a small byte-level CNN, not a production transformer.
 - Proofs certify the interval-bound radius, not the tighter exact one.
-- Each commitment hides the weights for about 10 proofs. The count is kept in the
-  secret file, so nothing public enforces it.
+- Each commitment hides the weights for 5 openings: 4 claims and a recommit. The
+  count is kept in the secret file, so nothing public enforces it.
 - A receipt is the lab's signed word. It becomes a proof only once the input is
   disclosed and the lab proves the verdict, and nothing shows the API really runs the
   committed guard.
-- Proof soundness (about 2^-78) follows the Ligero paper and wasn't re-derived here.
+- Proof soundness, about 128 bits, rests on the conservative proximity lemma of the
+  original Ligero paper. The derivation (docs/PLAN.md §6.2) hasn't been checked by
+  anyone else.
 - The Lean proof covers the certifier's math. Rust is checked against it by tests.
 
 ## Checking it

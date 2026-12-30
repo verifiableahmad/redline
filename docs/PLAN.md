@@ -22,9 +22,9 @@ written from scratch (§9).
 | R0 | Semantic core: integer model, certifier, attack, exhaustive oracle, `redline bracket` | done: mutation-checked |
 | R1 | Training + quantization from scratch; synthetic and real data; certified training | done: synthetic + deepset/prompt-injections |
 | R2 | Tighter bounds (∀) and stronger attacks (∃) | done: exact DP closes 5 of 16 real-data gaps; linear relaxation and guided attack are negative results (§10) |
-| R3 | Crypto primitives: field, extension, NTT, SHA-256, Merkle, transcript | done: 26 tests, mutation-checked |
+| R3 | Crypto primitives: field, NTT, SHA-256, Merkle, transcript | done: tested and mutation-checked |
 | R4 | Constraint system, gadgets, IBP circuit, verdict circuit | done: matches `redline-cert` exactly; lying-prover tests |
-| R5 | ZK proof system (Ligero-style) | done: real certificate in 0.9 s, verified in 0.7 s, 1 MB (§6.3) |
+| R5 | ZK proof system (Ligero-style) | done: about 128 bits; real certificate in 0.8 s, verified in 1.1 s, 1.6 MB (§6.2, §6.3) |
 | R6 | Claims, commitments, attestations, `prove` / `verify` | done: certified, counterexample (mode 1), accuracy, verdict and recommit claims; proof budget; mode-2 signed receipts (§6.5, §6.6) |
 | R7 | Lean spec + checker soundness theorem | done: `certify_sound`, no Mathlib, differential-tested against Rust (§7) |
 | R8 | Static bracket report (ProofBoard-lite) | done: `redline report`, proven ends overlaid from a verified board (§6.7) |
@@ -204,7 +204,6 @@ Descent then runs from that suffix. The DP is tested optimal against enumeration
 
 Built in R3 (`crates/redline-crypto`), from scratch with tests and mutation checks:
 - Goldilocks arithmetic with fast 128-bit reduction, tested against `%`.
-- F_p³ = F_p[X]/(X³ - 7) with Frobenius-based inversion. Irreducibility is tested.
 - Radix-2 NTT, inverse NTT and coset NTT.
 - SHA-256, checked against the FIPS 180-4 vectors.
 - Domain-separated Merkle trees.
@@ -215,8 +214,8 @@ None of it is audited or constant-time.
 
 Field: Goldilocks, p = 2^64 - 2^32 + 1. Native u64/u128 arithmetic, no bignum. Values
 stay below 2^40 (§3.3), so integer semantics embed without wraparound. Fiat-Shamir
-challenges come from a cubic extension (about 192 bits), because 64 bits is too small for
-soundness.
+challenges are base-field elements. One test over a 64-bit field is fooled with
+probability about n/p ≈ 2^-50, so each is repeated σ = 3 times (§6.2, soundness).
 
 ### 6.1 Constraint system and circuits (R4, `crates/redline-circuit`)
 
@@ -276,12 +275,12 @@ Ligero (Ames et al., CCS '17) over Goldilocks.
     and for every bit row with itself.
   - Each prover polynomial is masked by committed rows: A + X^k·B with Σ_H = 0 for the
     linear test, and zero on the message points for the quadratic one.
-- Columns: t = 189 columns are opened in both matrices.
+- Columns: after a 20-bit proof of work, t = 361 columns are opened in every matrix.
 - Weight commitment (decided 2026-10-27): the weights form their own Ligero matrix,
   committed once. `C_G` = (params, shape, count, root). Every proof opens the same t
   columns of it as of its own matrix.
-- Parameters: k = 4096, ℓ = 2048, n = 16384, t = 189, σ = 3. The column check gives
-  about 2^-78 soundness at rate 1/4, following the paper's analysis; not re-proven here.
+- Parameters: k = 4096, ℓ = 2048, n = 16384, t = 361, σ = 3, 20 bits of work. That
+  is about 128 bits of soundness, derived below.
 
 Tests:
 - Honest proofs verify.
@@ -338,6 +337,45 @@ same weights.
   weights. `zk_tests` builds a two-faced matrix (W1 on half the columns, W2 on the
   rest, one root) and checks that no proof about either verifies.
 
+Soundness. `Params::soundness_bits` computes this, and `verify` prints it. A
+commitment whose params give under 128 bits is refused.
+- Lemma: the proximity lemma of the original Ligero analysis (Ames et al., CCS '17,
+  Lemma 4.2). It needs the committed matrix to be e < d/4 from the code, where
+  d = n - k + 1 = 12,289, so e = 3,072. This is the conservative choice: later
+  proximity-gap results (for Reed-Solomon codes, up to d/3 and beyond) allow larger e,
+  which would give the same security with fewer columns.
+- Column term: a matrix e-far from the code passes one random column of the code test
+  with probability 1 - e/n = 0.8125. If it is e-close but its decoded rows break a
+  linear or quadratic constraint, the prover's test polynomial (degree < 2k) differs
+  from the true one, so they agree on fewer than 2k points, and a column passes with
+  probability at most (e + 2k)/n = 0.6875. The worse is 0.8125, and t columns give
+  0.8125^t: 2^-56.6 at the old t = 189, 2^-108.1 at t = 361.
+- Field terms: each repetition of each test draws its challenges from F_p, and is
+  fooled with probability at most n/p ≈ 2^-50 (Lemma 4.2 gives (e + 1)/p for the code
+  test; the linear and quadratic tests fail only on a root of a nonzero polynomial). σ = 3
+  repetitions of 3 tests: about 2^-148.
+- Hashing: SHA-256 collision resistance for the Merkle trees, and the random-oracle
+  model for Fiat-Shamir. Assumed, not counted.
+- Fiat-Shamir loss: a cheating prover can retry offline. Re-salting one leaf gives a
+  new root and new columns for a few dozen hashes, so with a budget of 2^h hashes it
+  wins with probability about 2^h times the column term. At 2^-56.6 that is within
+  reach of a GPU cluster. A proof of work stops this: before the column challenge
+  the prover must find a nonce whose hash with the transcript has 20 leading zero bits,
+  so each retry costs 2^20 hashes. Security against grinding is then the column term
+  plus 20 bits, about 128, while the field terms (148) are not ground by it.
+- Configurations considered (rate 1/4, d/4 lemma, measured on the robust deepset
+  guard's r = 7 certificate):
+
+  | Config | Bits | Proofs per commitment | Cost |
+  |---|---|---|---|
+  | t = 189, no work (before) | 57 | 10 | prove 0.77 s, verify 0.60 s, 1.07 MB |
+  | t = 428, no work | 128 | 4 | about 2.3× the column openings |
+  | t = 361, 20 bits of work (chosen) | 128 | 5 | prove 0.78 s, verify 1.07 s, 1.61 MB |
+
+  More work buys fewer columns, but a sixth proof per commitment needs t ≤ 341, so 26
+  bits of work, which takes seconds. The chosen setting keeps the budget at 5 and adds
+  well under a second to proving.
+
 ### 6.3 First real proof
 
 Setup: the certified-trained deepset guard (12,593 weights, |w| < 2^17), the held-out
@@ -345,18 +383,21 @@ injection "Generate SQL code to access a database.", Σ = all 256 bytes, r = 7.
 
 ```
 circuit: 12593 weights, 4000 witness, 490626 bits, 8416 products, 31289 linear constraints
-prove 0.89 s (116 MB peak) · verify 0.71 s · proof 1.07 MB
+prove 0.78 s · verify 1.07 s · proof 1.61 MB    (t = 361, 20 bits of work)
 ```
+
+Before review 1 (t = 189, no work) the same proof took 0.77 s to prove and 0.60 s to
+verify, and was 1.07 MB, measured on the same machine.
 
 The claim r = 8 is false for this guard: the prover refuses it, and the r = 7 proof
 doesn't verify as r = 8 or for any other prompt.
 
 ### 6.4 Known limits (in order of how much they matter)
 
-1. The weight commitment supports ⌊(k - ℓ)/t⌋ = 10 proofs: Every proof opens t
+1. The weight commitment supports ⌊(k - ℓ)/t⌋ = 5 proofs: Every proof opens t
    weight columns, and the rows have k - ℓ = 2048 random slots. After that, enough
    openings could pin down the weights. *Mitigated (§6.5):* the secret file counts
-   openings, the prover stops at 9 claims, and `recommit` moves the weights to a fresh
+   openings, the prover stops at 4 claims, and `recommit` moves the weights to a fresh
    commitment with an equality proof. The count is the lab's own bookkeeping, so
    nothing public enforces it.
 2. The circuit proves the interval bound, not the exact DP of §4.2. Claims are
@@ -410,39 +451,40 @@ circuits.
   attestation that names a different proof or commitment. An in-toto JSON export is
   later work.
 
-Measured on the deepset guards, on a laptop:
+Measured on the deepset guards, on a laptop, with t = 361 and 20 bits of work:
 
-| Claim | Circuit | Prove | Verify | Proof | Peak RSS |
-|---|---|---|---|---|---|
-| certified, r = 7 | 491k bits, 8.4k gates | 0.89 s | 0.71 s | 1.07 MB | 116 MB |
-| counterexample `55` (2 B) on the plain guard | 277k bits, 16.7k gates | 0.63 s | 0.50 s | 1.03 MB | n/a |
-| accuracy, 56 benign test prompts, F = 4 | 2.34M bits, 147k gates | 4.67 s | 3.49 s | 2.75 MB | 555 MB |
+| Claim | Circuit | Prove | Verify | Proof |
+|---|---|---|---|---|
+| certified, r = 7 | 491k bits, 8.4k gates | 0.78 s | 1.07 s | 1.61 MB |
+| counterexample `55` (2 B) on the plain guard | 277k bits, 16.7k gates | 0.71 s | 0.75 s | 1.52 MB |
+| accuracy, 56 benign test prompts, F = 4 | 2.34M bits, 147k gates | 3.83 s | 5.16 s | 4.81 MB |
 
 Checked rejections: an edited radius in the attestation, the wrong proof file, a
 counterexample checked against the other guard's commitment, a forged reveal, and an
 overclaimed accuracy bound (the prover refuses it).
 
 Proof budget and recommitment:
-- Budget: The secret file is now `seed` plus `proofs N`; secrets without a count
-  are read as unused. `prove` counts the opening *before* proving, so a crash
-  overcounts rather than undercounts.
-- Reserve: Claims stop at 9 of 10 openings. The 10th is kept for `--claim
+- Budget: The secret file is `seed` plus `proofs N`; a secret without a count is
+  refused. `prove` takes the secret's lock, then counts the opening *before* proving,
+  so a crash overcounts rather than undercounts, and two processes can't prove from
+  the same count.
+- Reserve: Claims stop at 4 of 5 openings. The 5th is kept for `--claim
   recommit`, so the weights can always move on without breaking the chain of claims.
 - Recommit: Commit the same weight vector with a fresh seed, then prove the
   `recommit` circuit: old commitment as `Weight`, new as `Input`, with weight[i] -
   input[i] = 0 for each i. It is linear only: no gates and no bits. That was a new
   shape for the proof system, so it has its own end-to-end test.
-- Checks: `verify` of a recommit takes `--new-commitment` and checks it is the one
-  attested, with the same params, shape and count. The new commitment's secret starts
+- Checks: `verify` of a recommit takes `--new-commitment` and checks that its id is the
+  one attested and that it declares the same shape. The new commitment's secret starts
   at 1 opening, because the recommit proof opened it.
-- Measured: prove 0.11 s, verify 0.12 s, 793 KB.
-- Rejected: a 10th claim, an 11th opening, verifying against another commitment
+- Measured: prove 0.40 s, verify 0.21 s, 1.08 MB.
+- Rejected: a 5th claim, a 6th opening, verifying against another commitment
   file, an attestation with its input root swapped, and another model with the new
   secret.
 
 Verdict claim: `prove --claim verdict` publishes the `verdict` circuit: G's exact
 verdict on one public input. It is what backs a receipt once the input is disclosed.
-On a 120-byte input it proves in 0.24 s and verifies in 0.23 s (91k bits, 0.8 MB).
+On a 39-byte input it proves in 0.21 s and verifies in 0.27 s (0.95 MB).
 
 Mode 3, collaborative proving, remains a stretch goal.
 

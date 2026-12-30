@@ -220,11 +220,6 @@ product of two elements fits in a u128, and reducing it mod p takes a few additi
 thanks to the special form of p. It also has large power-of-two roots of unity, which
 the NTT needs.
 
-The extension field (`ext.rs`) is F_p^3, polynomials of degree < 3 over F_p modulo
-X^3 - 7. Random challenges in the proof come from here: a cheating prover's chance of
-getting lucky is about (degree / field size), and 2^64 is too small a field for that,
-while 2^192 is plenty.
-
 The NTT (`ntt.rs`) is the FFT over a finite field. It converts a polynomial between its
 coefficients and its values at the n-th roots of unity in O(n log n). Ligero uses it to
 encode rows.
@@ -237,10 +232,13 @@ different prefix bytes (0x00 and 0x01) so a leaf can't be passed off as a node.
 
 The Fiat-Shamir transcript (`transcript.rs`) makes an interactive proof
 non-interactive. In the interactive version the verifier sends random challenges. Here
-the prover hashes everything sent so far and uses the hash as the challenge. Since the
-prover can't predict the hash before committing, it can't cheat any more than with a
-live verifier. The transcript frames every message with its length so two different
-message sequences can't hash the same way.
+the prover hashes everything sent so far and uses the hash as the challenge. The prover
+can't predict the hash before committing, but unlike with a live verifier it can try
+again: change one salt, and the root and every challenge after it change. So a
+non-interactive proof is weaker than the interactive one by about log2 of the hashes a
+cheater can afford. Section 8 explains how the proof makes each retry expensive. The
+transcript frames every message with its length so two different message sequences
+can't hash the same way.
 
 ## 7. Circuits
 
@@ -322,14 +320,22 @@ The idea in steps:
    - code test: a random combination of rows must also be a codeword;
    - linear test: the linear constraints hold, checked through one random combination;
    - quadratic test: X*Y = Z holds for the gate rows, and B*B = B for the bit rows.
-5. The verifier picks t = 189 random columns, the prover opens them, and the verifier
+5. The prover finds a proof-of-work nonce: a number whose hash with the transcript
+   starts with 20 zero bits, which takes about a million tries.
+6. The verifier picks t = 361 random columns, the prover opens them, and the verifier
    checks that the polynomials it was sent agree with the opened columns.
 
 Why it's sound: if the matrix doesn't encode a satisfying assignment, the answers in
-step 4 must disagree with the committed columns on a large share of positions, at least
-about a quarter of them at rate 1/4. Each random column then catches the cheat with
-probability about 1/4, so all 189 miss with probability about (3/4)^189, roughly
-2^-78. That figure follows the paper's analysis and isn't re-derived here.
+step 4 must disagree with the committed columns on a large share of positions. With
+the conservative lemma from the Ligero paper, a cheating matrix is caught at a random
+column with probability at least 3/16, so all 361 miss with probability about
+(13/16)^361, roughly 2^-108. Each test's random challenges are fooled with probability
+about 2^-50, so each is repeated σ = 3 times.
+
+Step 5 is there for Fiat-Shamir. A cheater who can retry offline (section 6) would
+otherwise get new columns for the price of a few hashes. With the proof of work each
+retry costs about 2^20 hashes, so security against retries is about 108 + 20 = 128
+bits. `Params::soundness_bits` computes this, and docs/PLAN.md §6.2 derives it.
 
 Why it's zero-knowledge: each row has k - ℓ random values mixed in. Opening t columns
 reveals t evaluations of each row polynomial, and as long as t ≤ k - ℓ those look
@@ -338,12 +344,12 @@ same reason.
 
 That gives the proof budget. The weights are their own committed matrix (an "external"
 commitment, `matrix.rs`), opened by every proof at fresh random columns. With
-k - ℓ = 2048 random values per row and 189 columns per proof, the weights stay hidden
-for floor(2048 / 189) = 10 proofs. After that, enough evaluations would pin the row
-polynomials down.
+k - ℓ = 2048 random values per row and 361 columns per proof, the weights stay hidden
+for floor(2048 / 361) = 5 proofs. After that, enough evaluations would pin the row
+polynomials down. The tests in `zk_tests.rs` check exactly that with linear algebra.
 
-Parameters: k = 4096, ℓ = 2048, n = 16384, t = 189, and each test is repeated σ = 3
-times.
+Parameters: k = 4096, ℓ = 2048, n = 16384, t = 361, 20 bits of work, and each test is
+repeated σ = 3 times.
 
 ## 9. Claims, commitments and files
 
@@ -368,7 +374,7 @@ Counterexamples add a second external commitment `h` to the suffix. The red team
 publishes the proof (priority, with the attack still hidden) and later publishes the
 `.reveal` file, its suffix and seed; `open` recomputes `h` from them.
 
-The secret file counts proof openings. `prove` refuses a 10th claim and points to
+The secret file counts proof openings. `prove` refuses a 5th claim and points to
 `recommit`, which uses the last opening to move the weights to a fresh commitment with
 an equality proof. Without that reserve, a lab that used up a commitment would have to
 start a new, unrelated one, and its earlier claims would no longer apply.

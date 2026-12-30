@@ -1,9 +1,12 @@
 name = "redline"
 version = "0.1.0"
-defaultTargets = ["Redline", "redline-lean"]
+defaultTargets = ["Redline", "Checks", "redline-lean"]
 
 [[lean_lib]]
 name = "Redline"
+
+[[lean_lib]]
+name = "Checks"
 
 [[lean_exe]]
 name = "redline-lean"

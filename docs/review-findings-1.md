@@ -11,6 +11,29 @@ Each finding is marked by how it was established:
 - **Arithmetic**: computed here, or taken from the literature. It needs checking
   against the paper before anyone relies on it.
 
+## Status
+
+Fixed per docs/review-fixes-1.md, one branch per phase (`fix/phase-1-…` to `fix/phase-7-…`).
+
+| Finding | Fixed by | What changed |
+|---|---|---|
+| Z1 | c351838, a40d560, 8b25e8a | the commitment id hashes params, shape, count and root; attestations and receipts name it; params are accepted only at 128 bits or more; forgery tests |
+| Z2 | 571a50c, 78851ad | `Params::soundness_bits` computes the whole bound (both terms, the d/4 lemma) and PLAN.md §6.2 derives it |
+| Z3 | 571a50c, 48e327e, 78851ad | 20 bits of proof of work before the column squeeze, t = 361: about 128 bits against a grinding prover |
+| Z4 | 06ce385, 78851ad | the unused cubic extension is gone; docs say base-field challenges, σ = 3 |
+| Z5 | 08b3059, 73e7ebc | `zk_tests.rs` tests the masks and the per-row randomness; a zeroed-randomness mutant fails them; simulator sketch in PLAN.md §6.2 |
+| Z6 | 08b3059, 73e7ebc | the budget's rank condition and a two-faced weight matrix are tested; binding across proofs is argued in PLAN.md §6.2 |
+| Z7 | d652650 | README Limits, PLAN.md §6.2 and COMPONENTS.md: hidden means nothing beyond the statements; verdicts and receipts are queries |
+| Z8 | d652650 | README, PLAN.md and COMPONENTS.md say the attack is hidden from the public, not from the lab |
+| Z9 | 652be34, d652650 | `receipt` and `prove` lock the secret and write it atomically with mode 0600; docs say "priority once logged" |
+| F1 | b52669e, 9d61b5d, 8501a26 | `Gadgets.lean` proves each gadget sound given room below p; `Shape.lean` derives the room from `Shape.WellFormed`; wording fixed, the whole-circuit lemma listed as missing |
+| F2 | 8156bad | `Claims.lean`: `modelOf`, one `Prop` per claim, `Valid` (what VALID means) and `Valid.both` |
+| F3 | c351838, 9d61b5d | `Shape::validate` rejects shapes outside the limits; `Shape.WellFormed` is the same check in Lean |
+| F4 | 04b16d0, 8c51962, 8501a26 | axioms pinned in `Checks.lean` (they include `Classical.choice`, which the README had left out); the parser tested on a hand-written guard; saturated models, over-length inputs and `modelOf` in the difftest; the i64 assumption stated |
+| F5 | 2fed584, d652650 | certified attestations carry a fail-closed assumption and count the fail-closed lengths |
+| F6 | 5e59893, d652650 | the README labels exact-DP and interval radii; the report calls only interval cells machine-checked |
+| F7 | phase 7 | see below |
+
 ## Summary
 
 The math that the Lean proof covers is sound. The proof system as implemented has no

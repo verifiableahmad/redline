@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# merkle: internal nodes hash with the leaf prefix
+diff --git a/crates/redline-crypto/src/merkle.rs b/crates/redline-crypto/src/merkle.rs
+index 9a2fc3d..ac1596f 100644
+--- a/crates/redline-crypto/src/merkle.rs
++++ b/crates/redline-crypto/src/merkle.rs
+@@ -14,7 +14,7 @@ pub fn leaf_hash(data: &[u8]) -> Digest {
+ 
+ fn node_hash(left: &Digest, right: &Digest) -> Digest {
+     let mut h = Sha256::new();
+-    h.update(&[0x01]);
++    h.update(&[0x00]);
+     h.update(left);
+     h.update(right);
+     h.finalize()

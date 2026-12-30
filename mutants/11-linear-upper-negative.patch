@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# linear: the upper line a/D is used where a can be -1
+diff --git a/crates/redline-cert/src/linear.rs b/crates/redline-cert/src/linear.rs
+index 0b6e1ae..048901b 100644
+--- a/crates/redline-cert/src/linear.rs
++++ b/crates/redline-cert/src/linear.rs
+@@ -145,7 +145,7 @@ fn relax_lower(al: i64, ah: i64, shift: u32) -> (i128, i128) {
+ fn relax_upper(al: i64, ah: i64, shift: u32) -> (i128, i128) {
+     let d = 1i128 << shift;
+     let constant = (0, d * act(ah, shift) as i128);
+-    if al < 0 {
++    if al < -1 {
+         return constant; // a/D is negative where g is 0
+     }
+     // Keep whichever is lower at the midpoint.

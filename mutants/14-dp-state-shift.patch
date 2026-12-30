@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# exact DP: the window state shifts by half a byte
+diff --git a/crates/redline-cert/src/dp.rs b/crates/redline-cert/src/dp.rs
+index 992b8ae..3c67575 100644
+--- a/crates/redline-cert/src/dp.rs
++++ b/crates/redline-cert/src/dp.rs
+@@ -102,7 +102,7 @@ impl ExactSums<'_, '_> {
+             let (lo, hi, base, last) = (&self.lo[c], &self.hi[c], &self.base[c], &self.last[c]);
+             for &s in &self.reachable {
+                 let (vl, vh, b0) = (lo[s], hi[s], base[s]);
+-                let shifted = (s << 8) & self.mask;
++                let shifted = (s << 4) & self.mask;
+                 for &b in &cert.symbols {
+                     let a = act(b0 + last[b as usize], m.conv_shift) as i32;
+                     let ns = shifted | (b as usize & self.mask);

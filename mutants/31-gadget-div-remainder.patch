@@ -1,0 +1,14 @@
+# expect-fail: cargo test -q -p redline-circuit
+# floor_div: the remainder isn't range-checked
+diff --git a/crates/redline-circuit/src/gadgets.rs b/crates/redline-circuit/src/gadgets.rs
+index 7abe955..17ea7a6 100644
+--- a/crates/redline-circuit/src/gadgets.rs
++++ b/crates/redline-circuit/src/gadgets.rs
+@@ -119,7 +119,6 @@ impl Builder {
+         }
+         let q = self.witness(val.map(|v| v.div_euclid(d as i64) + delta));
+         let r = self.witness(val.map(|v| v.rem_euclid(d as i64) - delta * d as i64));
+-        self.range(&Lc::var(r), 0, d as i64);
+         self.bits(&Lc::var(q), qbits);
+         self.assert_zero(Lc::var(q).times(d as i64).plus(&Lc::var(r)).minus(v));
+         q

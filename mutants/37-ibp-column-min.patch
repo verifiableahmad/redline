@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# certificate circuit: table entries aren't checked against the column minimum
+diff --git a/crates/redline-circuit/src/ibp.rs b/crates/redline-circuit/src/ibp.rs
+index 868135e..807f4ce 100644
+--- a/crates/redline-circuit/src/ibp.rs
++++ b/crates/redline-circuit/src/ibp.rs
+@@ -124,7 +124,7 @@ impl Windows {
+                 b.signed_range(&Lc::var(hi), wb);
+                 for &t in &symbols {
+                     let entry = Lc::var(w.table(c, j, t));
+-                    b.bits(&entry.minus(&Lc::var(lo)), wb);
++                    let _ = &lo;
+                     b.bits(&Lc::var(hi).minus(&entry), wb);
+                 }
+                 col[c * width + j] = (Lc::var(lo), Lc::var(hi));

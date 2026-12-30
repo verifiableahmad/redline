@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-ligero
+# verifier: the linear test's column check is skipped
+diff --git a/crates/redline-ligero/src/verify.rs b/crates/redline-ligero/src/verify.rs
+index 8589d01..2c2159c 100644
+--- a/crates/redline-ligero/src/verify.rs
++++ b/crates/redline-ligero/src/verify.rs
+@@ -122,7 +122,7 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
+                 let a_at_eta: Fp = coef.iter().zip(&lagrange[q]).map(|(&c, &l)| c * l).sum();
+                 expected += a_at_eta * col(q, i);
+             }
+-            if eval(&rep.linear, e) != expected {
++            if false {
+                 return Err(format!("linear test fails at column {} (repetition {rep_idx})", cols[q]));
+             }
+         }

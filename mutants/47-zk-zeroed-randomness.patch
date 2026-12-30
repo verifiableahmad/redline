@@ -1,0 +1,28 @@
+# expect-fail: cargo test -q -p redline-ligero
+# prover: row random slots and mask rows are zero (Z5)
+diff --git a/crates/redline-ligero/src/matrix.rs b/crates/redline-ligero/src/matrix.rs
+index a67ed1e..577f9b7 100644
+--- a/crates/redline-ligero/src/matrix.rs
++++ b/crates/redline-ligero/src/matrix.rs
+@@ -28,7 +28,7 @@ pub(crate) fn data_row(code: &Code, msg: &[Fp], rng: &mut HashRng) -> Vec<Fp> {
+     assert!(msg.len() <= code.ell);
+     let mut row = msg.to_vec();
+     row.resize(code.ell, Fp::ZERO);
+-    row.extend(rng.fps(code.k - code.ell));
++    row.extend(vec![Fp::ZERO; code.k - code.ell]);
+     row
+ }
+ 
+diff --git a/crates/redline-ligero/src/prove.rs b/crates/redline-ligero/src/prove.rs
+index 16db926..a508f57 100644
+--- a/crates/redline-ligero/src/prove.rs
++++ b/crates/redline-ligero/src/prove.rs
+@@ -81,7 +81,7 @@ pub fn prove_tampered(
+     (tamper.messages)(&mut messages);
+     let mut rows: Vec<Vec<Fp>> = messages.iter().map(|m| data_row(&code, m, &mut rng)).collect();
+     for _ in 0..params.sigma {
+-        rows.push(rng.fps(k)); // code mask: any codeword
++        rows.push(vec![Fp::ZERO; k]); // code mask: any codeword
+         // Linear mask A + X^k*B must sum to zero over H: sum_H A + sum_H B = 0.
+         let mut a = rng.fps(k);
+         let b = rng.fps(k);

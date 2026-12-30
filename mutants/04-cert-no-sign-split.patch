@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# interval: hidden weights take the same side whatever their sign
+diff --git a/crates/redline-cert/src/lib.rs b/crates/redline-cert/src/lib.rs
+index 72a9f18..9b1d64b 100644
+--- a/crates/redline-cert/src/lib.rs
++++ b/crates/redline-cert/src/lib.rs
+@@ -169,7 +169,7 @@ pub fn hidden_bounds(m: &Model, p_lo: &[i64], p_hi: &[i64]) -> Vec<(i64, i64)> {
+             let (mut a_lo, mut a_hi) = (m.b1[h] as i64, m.b1[h] as i64);
+             for c in 0..m.channels {
+                 let wt = m.w1(h, c);
+-                if wt >= 0 {
++                if true {
+                     a_lo += wt * p_lo[c];
+                     a_hi += wt * p_hi[c];
+                 } else {

@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cli
+# params below 128 bits are accepted (Z2, Z3)
+diff --git a/crates/redline-cli/src/zk.rs b/crates/redline-cli/src/zk.rs
+index 167e455..59e1040 100644
+--- a/crates/redline-cli/src/zk.rs
++++ b/crates/redline-cli/src/zk.rs
+@@ -134,7 +134,7 @@ pub(crate) fn commitment_from_text(text: &str) -> Result<Commitment, String> {
+         Params { log_k: small("params", p[0])?, ell: p[1], log_blowup: small("params", p[2])?, t: p[3], sigma: p[4], pow_bits: small("params", p[5])? };
+     params.validate()?;
+     let bits = params.soundness_bits();
+-    if bits < TARGET_BITS {
++    if false {
+         return Err(format!("params give about {bits:.0} bits of soundness, below the {TARGET_BITS} this verifier accepts"));
+     }
+     if params.proofs_per_commitment() < 2 {

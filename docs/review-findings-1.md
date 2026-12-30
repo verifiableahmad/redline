@@ -13,7 +13,7 @@ Each finding is marked by how it was established:
 
 ## Status
 
-Fixed per docs/review-fixes-1.md, one branch per phase (`fix/phase-1-…` to `fix/phase-7-…`).
+Fixed per docs/review-fixes-1.md, one branch per phase (`fix/phase-1-…` to `fix/phase-7-…`). `scripts/mutants.sh` checks that each fix is tested: removing it makes a test fail.
 
 | Finding | Fixed by | What changed |
 |---|---|---|
@@ -32,7 +32,7 @@ Fixed per docs/review-fixes-1.md, one branch per phase (`fix/phase-1-…` to `fi
 | F4 | 04b16d0, 8c51962, 8501a26 | axioms pinned in `Checks.lean` (they include `Classical.choice`, which the README had left out); the parser tested on a hand-written guard; saturated models, over-length inputs and `modelOf` in the difftest; the i64 assumption stated |
 | F5 | 2fed584, d652650 | certified attestations carry a fail-closed assumption and count the fail-closed lengths |
 | F6 | 5e59893, d652650 | the README labels exact-DP and interval radii; the report calls only interval cells machine-checked |
-| F7 | phase 7 | see below |
+| F7 | 73565c3, 7732be5, c488eba, and this commit | `mutants/` holds 70 patches (47 Rust, 7 signatures, 16 Lean), each naming the command that must fail; `scripts/mutants.sh` runs them. 68 are caught; the 2 survivors are the known equivalent signature mutants. Three survivors found on the way got new tests |
 
 ## Summary
 

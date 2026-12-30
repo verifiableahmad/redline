@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# range: only the lower side is checked when d isn't a power of two
+diff --git a/crates/redline-circuit/src/gadgets.rs b/crates/redline-circuit/src/gadgets.rs
+index 7abe955..e8f0a87 100644
+--- a/crates/redline-circuit/src/gadgets.rs
++++ b/crates/redline-circuit/src/gadgets.rs
+@@ -53,7 +53,7 @@ impl Builder {
+         let span = (hi - lo) as u64;
+         let nbits = 64 - (span - 1).leading_zeros();
+         self.bits(&x.plus_const(-lo), nbits); // x - lo in [0, 2^nbits)
+-        if !span.is_power_of_two() {
++        if false {
+             self.bits(&Lc::constant(hi - 1).minus(x), nbits); // hi - 1 - x in [0, 2^nbits)
+         }
+     }

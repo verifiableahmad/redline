@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# xmss: verify hashes every auth-path level in the same order
+diff --git a/crates/redline-crypto/src/xmss.rs b/crates/redline-crypto/src/xmss.rs
+index 36c91d7..d607b88 100644
+--- a/crates/redline-crypto/src/xmss.rs
++++ b/crates/redline-crypto/src/xmss.rs
+@@ -203,7 +203,7 @@ pub fn verify(pk: &PublicKey, msg: &[u8], sig: &Signature) -> bool {
+     let mut x = leaf_from_signature(&pk.seed, sig.leaf, &d, &sig.wots);
+     for (h, sibling) in sig.auth.iter().enumerate() {
+         let i = sig.leaf >> h;
+-        x = if i & 1 == 0 { node(&pk.seed, h as u32 + 1, i >> 1, &x, sibling) } else { node(&pk.seed, h as u32 + 1, i >> 1, sibling, &x) };
++        x = if true { node(&pk.seed, h as u32 + 1, i >> 1, &x, sibling) } else { node(&pk.seed, h as u32 + 1, i >> 1, sibling, &x) };
+     }
+     x == pk.root
+ }

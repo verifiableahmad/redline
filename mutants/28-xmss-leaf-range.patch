@@ -1,0 +1,16 @@
+# expect-fail: cargo test -q -p redline-crypto
+# xmss: verify drops the leaf-range check
+# expected-survivor: equivalent: an out-of-range leaf changes every hash address, so the root never matches anyway
+diff --git a/crates/redline-crypto/src/xmss.rs b/crates/redline-crypto/src/xmss.rs
+index 36c91d7..8eb1eac 100644
+--- a/crates/redline-crypto/src/xmss.rs
++++ b/crates/redline-crypto/src/xmss.rs
+@@ -196,7 +196,7 @@ fn leaf_from_signature(seed: &Digest, leaf: u32, d: &Digest, wots: &[Digest]) ->
+ }
+ 
+ pub fn verify(pk: &PublicKey, msg: &[u8], sig: &Signature) -> bool {
+-    if pk.height > MAX_HEIGHT || sig.leaf >= 1 << pk.height || sig.wots.len() != LEN || sig.auth.len() != pk.height as usize {
++    if pk.height > MAX_HEIGHT || sig.wots.len() != LEN || sig.auth.len() != pk.height as usize {
+         return false;
+     }
+     let d = message_digest(pk, sig.leaf, &sig.r, msg);

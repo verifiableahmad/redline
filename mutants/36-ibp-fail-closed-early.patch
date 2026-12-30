@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# certificate circuit: fails closed one length early
+diff --git a/crates/redline-circuit/src/ibp.rs b/crates/redline-circuit/src/ibp.rs
+index 868135e..63c32bb 100644
+--- a/crates/redline-circuit/src/ibp.rs
++++ b/crates/redline-circuit/src/ibp.rs
+@@ -73,7 +73,7 @@ fn build_lying(st: &CertStatement, model: Option<&Model>, lie: i64) -> Result<Ce
+     if st.x.len() <= sh.max_len {
+         let windows = Windows::new(&mut b, st, &w, model, lie);
+         for k in 0..=st.radius {
+-            if st.x.len() + k > sh.max_len {
++            if st.x.len() + k >= sh.max_len {
+                 break; // this and every longer length is fail-closed
+             }
+             let z = bound_at(&mut b, st, &w, &windows, k);

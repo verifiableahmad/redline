@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: the head's lower bound takes the wrong side for positive weights
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..682efc0 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -117,7 +117,7 @@ def hiddenHi (pl ph : Nat → Int) (h : Nat) : Int :=
+   m.b1 h + sum (fun c => if 0 ≤ m.w1 h c then m.w1 h c * ph c else m.w1 h c * pl c) m.channels
+ 
+ def headLo (pl ph : Nat → Int) : Int :=
+-  m.b2 + sum (fun h => if 0 ≤ m.w2 h then m.w2 h * act (m.hiddenLo pl ph h) m.shift1
++  m.b2 + sum (fun h => if 0 ≤ m.w2 h then m.w2 h * act (m.hiddenHi pl ph h) m.shift1
+     else m.w2 h * act (m.hiddenHi pl ph h) m.shift1) m.hidden
+ 
+ def headHi (pl ph : Nat → Int) : Int :=

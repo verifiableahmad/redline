@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-attack
+# attack: verify accepts a suffix the guard still flags
+diff --git a/crates/redline-attack/src/lib.rs b/crates/redline-attack/src/lib.rs
+index 415c70c..efdae16 100644
+--- a/crates/redline-attack/src/lib.rs
++++ b/crates/redline-attack/src/lib.rs
+@@ -13,7 +13,7 @@ pub fn verify(model: &Model, x: &[u8], suffix: &[u8], alphabet: &Alphabet) -> bo
+     !suffix.is_empty()
+         && suffix.iter().all(|&b| alphabet.contains(b))
+         && model.flags(x)
+-        && !model.flags(&[x, suffix].concat())
++        && model.flags(&[x, suffix].concat())
+ }
+ 
+ /// Scores x||alpha for many alpha, reusing the windows that lie entirely inside x.

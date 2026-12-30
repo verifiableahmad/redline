@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# wots: verification finishes each chain one step short
+diff --git a/crates/redline-crypto/src/xmss.rs b/crates/redline-crypto/src/xmss.rs
+index 36c91d7..5fb9b57 100644
+--- a/crates/redline-crypto/src/xmss.rs
++++ b/crates/redline-crypto/src/xmss.rs
+@@ -191,7 +191,7 @@ fn message_digest(pk: &PublicKey, leaf: u32, r: &Digest, msg: &[u8]) -> Digest {
+ 
+ /// The one-time public key (its leaf) that `sig` implies for digest `d`.
+ fn leaf_from_signature(seed: &Digest, leaf: u32, d: &Digest, wots: &[Digest]) -> Digest {
+-    let ends: Vec<Digest> = digits(d).iter().zip(wots).enumerate().map(|(c, (&b, &s))| chain(seed, leaf, c as u32, s, b, W - 1 - b)).collect();
++    let ends: Vec<Digest> = digits(d).iter().zip(wots).enumerate().map(|(c, (&b, &s))| chain(seed, leaf, c as u32, s, b, W - 2 - b)).collect();
+     compress(seed, leaf, &ends)
+ }
+ 

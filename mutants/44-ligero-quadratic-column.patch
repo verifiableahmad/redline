@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-ligero
+# verifier: the quadratic test's column check is skipped
+diff --git a/crates/redline-ligero/src/verify.rs b/crates/redline-ligero/src/verify.rs
+index 8589d01..5d1b86c 100644
+--- a/crates/redline-ligero/src/verify.rs
++++ b/crates/redline-ligero/src/verify.rs
+@@ -140,7 +140,7 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
+                 let (x, y, z) = (mask(q, x), mask(q, y), mask(q, z));
+                 expected += r * (x * y - z);
+             }
+-            if eval(&rep.quadratic, e) != expected {
++            if false {
+                 return Err(format!("quadratic test fails at column {} (repetition {rep_idx})", cols[q]));
+             }
+         }

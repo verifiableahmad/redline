@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: one straddling window too many
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..d207072 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -94,7 +94,7 @@ the bound of the window at `n`. -/
+ def sumLo (col : Columns) (x : Bytes) (k c : Nat) : Int :=
+   m.fixedSum x c
+     + sum (fun i => m.windowLo col x c (x.size + 1 - m.width + i))
+-        (min x.size (x.size + k + 1 - m.width) - (x.size + 1 - m.width))
++        (min x.size (x.size + k + 2 - m.width) - (x.size + 1 - m.width))
+     + ((k + 1 - m.width : Nat) : Int) * m.windowLo col x c x.size
+ 
+ def sumHi (col : Columns) (x : Bytes) (k c : Nat) : Int :=

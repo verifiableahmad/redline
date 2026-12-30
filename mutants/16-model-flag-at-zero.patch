@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-model -p redline-cert -p redline-circuit
+# model: z = 0 is flagged
+diff --git a/crates/redline-model/src/lib.rs b/crates/redline-model/src/lib.rs
+index 8e27cff..ab452d7 100644
+--- a/crates/redline-model/src/lib.rs
++++ b/crates/redline-model/src/lib.rs
+@@ -128,7 +128,7 @@ impl Model {
+ 
+     /// The guard's verdict. Over-length inputs are flagged (fail-closed).
+     pub fn flags(&self, s: &[u8]) -> bool {
+-        self.logit(s).is_none_or(|z| z > 0)
++        self.logit(s).is_none_or(|z| z >= 0)
+     }
+ 
+     pub fn validate(&self) -> Result<(), String> {

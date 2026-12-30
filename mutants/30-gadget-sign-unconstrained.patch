@@ -1,0 +1,16 @@
+# expect-fail: cargo test -q -p redline-circuit
+# floor_shift: the sign is a fresh bit, not the range check's top bit
+diff --git a/crates/redline-circuit/src/gadgets.rs b/crates/redline-circuit/src/gadgets.rs
+index 7abe955..b421441 100644
+--- a/crates/redline-circuit/src/gadgets.rs
++++ b/crates/redline-circuit/src/gadgets.rs
+@@ -86,7 +86,8 @@ impl Builder {
+         let q = self.witness_fp(qv);
+         let (_, r) = self.alloc_bits(rv, s);
+         self.assert_zero(Lc::var(q).times(1 << s).plus(&r).minus(v));
+-        let sign = self.signed_range(&Lc::var(q), qbits);
++        self.signed_range(&Lc::var(q), qbits);
++        let sign = self.bit(val.map(|v| v >> s >= 0));
+         #[cfg(test)]
+         if self.lie == crate::Lie::FlipSign
+             && let Some(b) = self.eval(&Lc::var(sign))

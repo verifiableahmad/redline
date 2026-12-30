@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# linear: the lower line is kept one value past the upper clamp
+diff --git a/crates/redline-cert/src/linear.rs b/crates/redline-cert/src/linear.rs
+index 0b6e1ae..989d53a 100644
+--- a/crates/redline-cert/src/linear.rs
++++ b/crates/redline-cert/src/linear.rs
+@@ -132,7 +132,7 @@ impl Certifier<'_> {
+ fn relax_lower(al: i64, ah: i64, shift: u32) -> (i128, i128) {
+     let d = 1i128 << shift;
+     let constant = (0, d * act(al, shift) as i128);
+-    if ah as i128 > (ACT_MAX as i128 + 1) * d - 1 {
++    if ah as i128 > (ACT_MAX as i128 + 1) * d {
+         return constant; // the upper clamp can bite, so the line isn't valid
+     }
+     let line = (1, 1 - d);

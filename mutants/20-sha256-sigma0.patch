@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# sha256: the message schedule shifts by 4, not 3
+diff --git a/crates/redline-crypto/src/sha256.rs b/crates/redline-crypto/src/sha256.rs
+index dcf122c..a1c21a2 100644
+--- a/crates/redline-crypto/src/sha256.rs
++++ b/crates/redline-crypto/src/sha256.rs
+@@ -75,7 +75,7 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
+         w[i] = u32::from_be_bytes(*chunk);
+     }
+     for i in 16..64 {
+-        let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
++        let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 4);
+         let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+         w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+     }

@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# claims: modelOf reads w1 column-major
+diff --git a/lean/Redline/Claims.lean b/lean/Redline/Claims.lean
+index a778292..2e51ed2 100644
+--- a/lean/Redline/Claims.lean
++++ b/lean/Redline/Claims.lean
+@@ -59,7 +59,7 @@ def modelOf (s : Shape) (w : Array Int) : Model :=
+     convShift := s.convShift, shift1 := s.shift1
+     table := fun c j t => w.getD ((c * s.width + j) * 256 + t) 0
+     convBias := fun c => w.getD (o.convBias + c) 0
+-    w1 := fun h c => w.getD (o.w1 + h * s.channels + c) 0
++    w1 := fun h c => w.getD (o.w1 + c * s.hidden + h) 0
+     b1 := fun h => w.getD (o.b1 + h) 0
+     w2 := fun h => w.getD (o.w2 + h) 0
+     b2 := w.getD o.b2 0 }

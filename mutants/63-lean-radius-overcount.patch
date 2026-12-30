@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: the radius counts one length past the last checked
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..e83702d 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -137,7 +137,7 @@ def bound (col : Columns) (x : Bytes) (k : Nat) : SuffixBound :=
+ 
+ /-- Count certified lengths `k, k+1, …` until the first failure, for at most `fuel` lengths. -/
+ def radiusFrom (col : Columns) (x : Bytes) : Nat → Nat → Nat
+-  | _, 0 => 0
++  | _, 0 => 1
+   | k, fuel + 1 => if (m.bound col x k).certified then 1 + radiusFrom col x (k + 1) fuel else 0
+ 
+ /-- The certified radius: the largest `r ≤ d` with lengths `1..=r` all certified. -/

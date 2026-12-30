@@ -1,0 +1,15 @@
+# expect-fail: scripts/lean-difftest.sh
+# spec: z = 0 is flagged
+diff --git a/lean/Redline/Model.lean b/lean/Redline/Model.lean
+index 2512b11..6dccd27 100644
+--- a/lean/Redline/Model.lean
++++ b/lean/Redline/Model.lean
+@@ -73,7 +73,7 @@ def logit (s : Bytes) : Option Int :=
+ def flags (s : Bytes) : Bool :=
+   match m.logit s with
+   | none => true
+-  | some z => decide (0 < z)
++  | some z => decide (0 ≤ z)
+ 
+ end Model
+ 

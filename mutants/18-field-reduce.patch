@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# field: the high limb is multiplied by 2^32 - 2
+diff --git a/crates/redline-crypto/src/field.rs b/crates/redline-crypto/src/field.rs
+index 2387679..60ccb64 100644
+--- a/crates/redline-crypto/src/field.rs
++++ b/crates/redline-crypto/src/field.rs
+@@ -96,7 +96,7 @@ fn reduce128(x: u128) -> u64 {
+     if borrow {
+         t0 = t0.wrapping_sub(EPSILON); // we wrapped by +2^64 = +EPSILON; t0 >= 2^64 - 2^32 here, so no underflow
+     }
+-    let t1 = hi_lo * EPSILON; // < 2^64
++    let t1 = hi_lo * (EPSILON - 1); // < 2^64
+     let (mut t2, carry) = t0.overflowing_add(t1);
+     if carry {
+         t2 = t2.wrapping_add(EPSILON); // we dropped 2^64 = EPSILON; t2 <= 2^64 - 2^33 here, so no overflow

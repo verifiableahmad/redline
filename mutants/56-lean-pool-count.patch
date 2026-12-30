@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: the lower pooled bound divides by one window too many
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..c40b6dc 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -104,7 +104,7 @@ def sumHi (col : Columns) (x : Bytes) (k c : Nat) : Int :=
+     + ((k + 1 - m.width : Nat) : Int) * m.windowHi col x c x.size
+ 
+ def pooledLo (col : Columns) (x : Bytes) (k c : Nat) : Int :=
+-  m.sumLo col x k c / ((x.size + k + 1 - m.width : Nat) : Int)
++  m.sumLo col x k c / ((x.size + k + 2 - m.width : Nat) : Int)
+ 
+ def pooledHi (col : Columns) (x : Bytes) (k c : Nat) : Int :=
+   m.sumHi col x k c / ((x.size + k + 1 - m.width : Nat) : Int)

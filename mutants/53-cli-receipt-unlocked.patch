@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cli
+# receipt signs without the lock (Z9)
+diff --git a/crates/redline-cli/src/receipt.rs b/crates/redline-cli/src/receipt.rs
+index 2de1006..e81d500 100644
+--- a/crates/redline-cli/src/receipt.rs
++++ b/crates/redline-cli/src/receipt.rs
+@@ -173,7 +173,7 @@ pub fn cmd_receipt(args: &Args) -> Result<(), String> {
+     let o = open_weights(args, &c)?;
+     let key_path = args.req("key-secret")?;
+     // Held until the receipt is out, so no other process signs from the same leaf.
+-    let _lock = state::lock(key_path)?;
++    let _lock = key_path;
+     let mut sk = secret_key_from_text(&read(key_path)?)?;
+     let pk = sk.public();
+     let input = input_arg(args)?;

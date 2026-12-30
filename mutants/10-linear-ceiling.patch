@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# linear: the ceiling of the bound is one too high
+diff --git a/crates/redline-cert/src/linear.rs b/crates/redline-cert/src/linear.rs
+index 0b6e1ae..9beabdd 100644
+--- a/crates/redline-cert/src/linear.rs
++++ b/crates/redline-cert/src/linear.rs
+@@ -68,7 +68,7 @@ impl Certifier<'_> {
+         }
+         // z is an integer with N*D*z >= numer, so z >= ceil(numer / (N*D)).
+         let denom = nwin * d;
+-        let lo = -(-numer).div_euclid(denom);
++        let lo = -(-numer).div_euclid(denom) + 1;
+         Some(lo.clamp(i64::MIN as i128, i64::MAX as i128) as i64)
+     }
+ 

@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# accuracy circuit: one flagged prompt more than claimed is allowed
+diff --git a/crates/redline-circuit/src/accuracy.rs b/crates/redline-circuit/src/accuracy.rs
+index 33f4f28..a754d21 100644
+--- a/crates/redline-circuit/src/accuracy.rs
++++ b/crates/redline-circuit/src/accuracy.rs
+@@ -71,7 +71,7 @@ pub fn build(st: &AccuracyStatement, model: Option<&Model>) -> Result<(Constrain
+         flagged = flagged.plus(&Lc::var(b.signed_range(&z.plus_const(-1), sh.logit_bits() + 1)));
+     }
+     // flagged + over_length <= F.
+-    let budget = (st.max_flagged - over_length) as i64;
++    let budget = (st.max_flagged - over_length) as i64 + 1;
+     let count_bits = 64 - (st.prompts.len() as u64).leading_zeros() + 1;
+     b.assert_ge(&Lc::constant(budget).minus(&flagged), 0, count_bits);
+     Ok(b.finish())

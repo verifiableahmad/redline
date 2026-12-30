@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# interval: one inside-suffix window too few
+diff --git a/crates/redline-cert/src/lib.rs b/crates/redline-cert/src/lib.rs
+index 72a9f18..0d53f82 100644
+--- a/crates/redline-cert/src/lib.rs
++++ b/crates/redline-cert/src/lib.rs
+@@ -122,7 +122,7 @@ impl<'a> Certifier<'a> {
+         // Windows starting in n-w+1..n straddle the boundary (those that exist, i.e. start <= n+k-w);
+         // windows starting at n..=n+k-w lie entirely in the suffix and share one interval.
+         let straddling = (n + 1 - w)..n.min(n + k + 1 - w);
+-        let inside = (k + 1).saturating_sub(w) as i64;
++        let inside = k.saturating_sub(w) as i64;
+ 
+         let (mut p_lo, mut p_hi) = (Vec::with_capacity(m.channels), Vec::with_capacity(m.channels));
+         for c in 0..m.channels {

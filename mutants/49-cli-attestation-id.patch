@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cli
+# verify doesn't compare the attestation's commitment id (Z1)
+diff --git a/crates/redline-cli/src/zk.rs b/crates/redline-cli/src/zk.rs
+index 167e455..e9ee586 100644
+--- a/crates/redline-cli/src/zk.rs
++++ b/crates/redline-cli/src/zk.rs
+@@ -581,7 +581,7 @@ pub(crate) fn verify_attestation(c: &Commitment, att: &Attestation, proof_bytes:
+     if sha256(proof_bytes) != att.proof_sha256 {
+         return Err("REJECTED: the proof isn't the one the attestation names".into());
+     }
+-    if att.commitment != c.id() {
++    if false {
+         return Err("REJECTED: the attestation is about another weight commitment".into());
+     }
+     let proof = Proof::from_bytes(proof_bytes)?;

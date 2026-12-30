@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# parser: the table is read offset-major
+diff --git a/lean/Redline/Parse.lean b/lean/Redline/Parse.lean
+index e77717c..b2beb34 100644
+--- a/lean/Redline/Parse.lean
++++ b/lean/Redline/Parse.lean
+@@ -66,7 +66,7 @@ def parseModel (text : String) : Except String Model := do
+     throw "a weight field has the wrong length"
+   return {
+     width, channels, hidden, maxLen, convShift, shift1
+-    table := fun c j t => table.getD ((c * width + j) * 256 + t) 0
++    table := fun c j t => table.getD ((j * channels + c) * 256 + t) 0
+     convBias := fun c => convBias.getD c 0
+     w1 := fun h c => w1.getD (h * channels + c) 0
+     b1 := fun h => b1.getD h 0

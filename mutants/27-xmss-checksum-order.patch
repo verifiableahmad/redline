@@ -1,0 +1,16 @@
+# expect-fail: cargo test -q -p redline-crypto
+# wots: checksum digits in reverse order
+# expected-survivor: equivalent: still an injective encoding of the checksum, so a larger digit still lowers some checksum digit
+diff --git a/crates/redline-crypto/src/xmss.rs b/crates/redline-crypto/src/xmss.rs
+index 36c91d7..b7724df 100644
+--- a/crates/redline-crypto/src/xmss.rs
++++ b/crates/redline-crypto/src/xmss.rs
+@@ -76,7 +76,7 @@ fn digits(d: &Digest) -> [u32; LEN] {
+     // At most 64 * 15 = 960 < 16^3.
+     let checksum: u32 = out[..LEN1].iter().map(|&m| W - 1 - m).sum();
+     for i in 0..LEN2 {
+-        out[LEN1 + i] = (checksum >> (4 * (LEN2 - 1 - i))) & 15;
++        out[LEN1 + i] = (checksum >> (4 * i)) & 15;
+     }
+     out
+ }

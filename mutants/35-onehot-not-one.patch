@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# one-hot: nothing says exactly one bit is set
+diff --git a/crates/redline-circuit/src/forward.rs b/crates/redline-circuit/src/forward.rs
+index 4526deb..6048541 100644
+--- a/crates/redline-circuit/src/forward.rs
++++ b/crates/redline-circuit/src/forward.rs
+@@ -49,7 +49,7 @@ impl PrivateBytes {
+                     one.add_term(o, redline_crypto::Fp::ONE);
+                     weighted.add_term(o, redline_crypto::Fp::new(t as u64));
+                 }
+-                b.assert_zero(one); // exactly one bit set (they're boolean)
++                let _ = one;
+                 b.assert_zero(weighted); // and it names the committed byte
+                 bits
+             })

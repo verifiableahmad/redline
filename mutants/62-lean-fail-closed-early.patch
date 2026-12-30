@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: fails closed one length early
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..518aad5 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -131,7 +131,7 @@ def hi (col : Columns) (x : Bytes) (k : Nat) : Array Int := tabulate (m.pooledHi
+ 
+ /-- Bound on `logit(x‖α)` over α of length `k`. -/
+ def bound (col : Columns) (x : Bytes) (k : Nat) : SuffixBound :=
+-  if m.maxLen < x.size + k then .failClosed
++  if m.maxLen ≤ x.size + k then .failClosed
+   else .logit (m.headLo (entry (m.lo col x k)) (entry (m.hi col x k)))
+     (m.headHi (entry (m.lo col x k)) (entry (m.hi col x k)))
+ 

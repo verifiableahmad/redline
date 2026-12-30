@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# interval: one window too many in the mean pool
+diff --git a/crates/redline-cert/src/lib.rs b/crates/redline-cert/src/lib.rs
+index 72a9f18..cb92cce 100644
+--- a/crates/redline-cert/src/lib.rs
++++ b/crates/redline-cert/src/lib.rs
+@@ -118,7 +118,7 @@ impl<'a> Certifier<'a> {
+         if n + k > m.max_len {
+             return None;
+         }
+-        let nwin = (n + k - w + 1) as i64;
++        let nwin = (n + k - w + 2) as i64;
+         // Windows starting in n-w+1..n straddle the boundary (those that exist, i.e. start <= n+k-w);
+         // windows starting at n..=n+k-w lie entirely in the suffix and share one interval.
+         let straddling = (n + 1 - w)..n.min(n + k + 1 - w);

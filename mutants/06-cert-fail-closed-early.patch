@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# interval: an input exactly max_len long fails closed
+diff --git a/crates/redline-cert/src/lib.rs b/crates/redline-cert/src/lib.rs
+index 72a9f18..ea858ca 100644
+--- a/crates/redline-cert/src/lib.rs
++++ b/crates/redline-cert/src/lib.rs
+@@ -115,7 +115,7 @@ impl<'a> Certifier<'a> {
+     /// or `None` if x||alpha is over-length.
+     pub fn pooled_bounds(&self, k: usize) -> Option<(Vec<i64>, Vec<i64>)> {
+         let (m, n, w) = (self.model, self.x.len(), self.model.width);
+-        if n + k > m.max_len {
++        if n + k >= m.max_len {
+             return None;
+         }
+         let nwin = (n + k - w + 1) as i64;

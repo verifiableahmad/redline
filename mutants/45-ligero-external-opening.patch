@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-ligero
+# verifier: external columns aren't checked against their root
+diff --git a/crates/redline-ligero/src/verify.rs b/crates/redline-ligero/src/verify.rs
+index 8589d01..8d48e9c 100644
+--- a/crates/redline-ligero/src/verify.rs
++++ b/crates/redline-ligero/src/verify.rs
+@@ -69,7 +69,7 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
+     // so this is also where transplanted proofs fail.
+     for (q, &j) in cols.iter().enumerate() {
+         for (e, (c, rows)) in externals.iter().zip(&layout.ext_rows).enumerate() {
+-            if !verify_opening(&c.root, n, j, *rows, &proof.open_ext[e][q]) {
++            if false {
+                 return Err(format!("external {e} column {j} doesn't open (wrong statement or commitment, or a tampered proof)"));
+             }
+         }

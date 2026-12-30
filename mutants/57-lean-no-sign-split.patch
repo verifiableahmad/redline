@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: hidden weights take the lower bound whatever their sign
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..8bbe8ab 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -111,7 +111,7 @@ def pooledHi (col : Columns) (x : Bytes) (k c : Nat) : Int :=
+ 
+ /-- Sign-split interval arithmetic: a positive weight takes the bound from the same side. -/
+ def hiddenLo (pl ph : Nat → Int) (h : Nat) : Int :=
+-  m.b1 h + sum (fun c => if 0 ≤ m.w1 h c then m.w1 h c * pl c else m.w1 h c * ph c) m.channels
++  m.b1 h + sum (fun c => m.w1 h c * pl c) m.channels
+ 
+ def hiddenHi (pl ph : Nat → Int) (h : Nat) : Int :=
+   m.b1 h + sum (fun c => if 0 ≤ m.w1 h c then m.w1 h c * ph c else m.w1 h c * pl c) m.channels

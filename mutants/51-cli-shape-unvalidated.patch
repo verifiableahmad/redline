@@ -1,0 +1,14 @@
+# expect-fail: cargo test -q -p redline-cli
+# commitment files aren't shape-validated (F3)
+diff --git a/crates/redline-cli/src/zk.rs b/crates/redline-cli/src/zk.rs
+index 167e455..2669f54 100644
+--- a/crates/redline-cli/src/zk.rs
++++ b/crates/redline-cli/src/zk.rs
+@@ -150,7 +150,6 @@ pub(crate) fn commitment_from_text(text: &str) -> Result<Commitment, String> {
+         shift1: small("shape", s[5])?,
+         weight_bits: small("shape", s[6])?,
+     };
+-    shape.validate()?;
+     let count: usize = num(&f, "count")?;
+     if count != shape.num_weights() {
+         return Err("weight count doesn't match the shape".into());

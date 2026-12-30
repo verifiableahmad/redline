@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: the lower window bound drops the conv bias
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..bc34781 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -78,7 +78,7 @@ variable (m : Model)
+ 
+ /-- Window `i` of `x‖α`: offsets inside `x` read `x`, the rest take a column bound. -/
+ def windowLo (col : Columns) (x : Bytes) (c i : Nat) : Int :=
+-  act (m.convBias c + sum (fun j => if i + j < x.size then m.table c j (byteAt x (i + j)) else col.lo c j)
++  act (sum (fun j => if i + j < x.size then m.table c j (byteAt x (i + j)) else col.lo c j)
+     m.width) m.convShift
+ 
+ def windowHi (col : Columns) (x : Bytes) (c i : Nat) : Int :=

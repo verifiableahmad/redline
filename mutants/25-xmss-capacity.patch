@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# xmss: a key signs one leaf past its capacity
+diff --git a/crates/redline-crypto/src/xmss.rs b/crates/redline-crypto/src/xmss.rs
+index 36c91d7..36114d2 100644
+--- a/crates/redline-crypto/src/xmss.rs
++++ b/crates/redline-crypto/src/xmss.rs
+@@ -153,7 +153,7 @@ impl SecretKey {
+ 
+     /// Sign with the next unused leaf, and advance `next`.
+     pub fn sign(&mut self, msg: &[u8]) -> Result<Signature, String> {
+-        if self.next >= self.capacity() {
++        if self.next > self.capacity() {
+             return Err(format!("all {} one-time keys are used; make a new signing key", self.capacity()));
+         }
+         let leaf = self.next;

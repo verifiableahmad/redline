@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# checker: a lower bound of 0 counts as certified
+diff --git a/lean/Redline/Bound.lean b/lean/Redline/Bound.lean
+index a633b7e..9f85abb 100644
+--- a/lean/Redline/Bound.lean
++++ b/lean/Redline/Bound.lean
+@@ -71,7 +71,7 @@ inductive SuffixBound where
+ 
+ def SuffixBound.certified : SuffixBound → Bool
+   | .failClosed => true
+-  | .logit lo _ => decide (0 < lo)
++  | .logit lo _ => decide (0 ≤ lo)
+ 
+ namespace Model
+ variable (m : Model)

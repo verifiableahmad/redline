@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# exact DP: fails closed one length early
+diff --git a/crates/redline-cert/src/dp.rs b/crates/redline-cert/src/dp.rs
+index 992b8ae..e076aff 100644
+--- a/crates/redline-cert/src/dp.rs
++++ b/crates/redline-cert/src/dp.rs
+@@ -91,7 +91,7 @@ impl ExactSums<'_, '_> {
+     pub fn step(&mut self) -> Option<(Vec<i64>, Vec<i64>)> {
+         let cert = self.cert;
+         let m = cert.model;
+-        if cert.x.len() + self.k + 1 > m.max_len {
++        if cert.x.len() + self.k + 2 > m.max_len {
+             return None;
+         }
+         self.k += 1;

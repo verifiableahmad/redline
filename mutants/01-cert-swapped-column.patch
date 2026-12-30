@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# interval: the upper window bound takes the column minimum
+diff --git a/crates/redline-cert/src/lib.rs b/crates/redline-cert/src/lib.rs
+index 72a9f18..c18baee 100644
+--- a/crates/redline-cert/src/lib.rs
++++ b/crates/redline-cert/src/lib.rs
+@@ -155,7 +155,7 @@ impl<'a> Certifier<'a> {
+                 hi += v;
+             } else {
+                 lo += self.col_lo[c * m.width + j];
+-                hi += self.col_hi[c * m.width + j];
++                hi += self.col_lo[c * m.width + j];
+             }
+         }
+         (act(lo, m.conv_shift), act(hi, m.conv_shift))

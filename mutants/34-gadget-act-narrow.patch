@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# act: qbits isn't widened, so 255 may not fit
+diff --git a/crates/redline-circuit/src/gadgets.rs b/crates/redline-circuit/src/gadgets.rs
+index 7abe955..5c23d90 100644
+--- a/crates/redline-circuit/src/gadgets.rs
++++ b/crates/redline-circuit/src/gadgets.rs
+@@ -98,7 +98,7 @@ impl Builder {
+ 
+     /// The model's `act(v, s) = clamp(floor(v / 2^s), 0, 255)`, with |floor(v / 2^s)| < 2^(qbits-1).
+     pub fn act(&mut self, v: &Lc, s: u32, qbits: u32) -> Lc {
+-        let qbits = qbits.max(10); // d below must fit: needs 2^(qbits-1) > 255
++        let qbits = qbits.max(1); // d below must fit: needs 2^(qbits-1) > 255
+         let (q, nonneg) = self.floor_shift(v, s, qbits);
+         let a = self.mul(nonneg, q); // max(q, 0)
+         // d = a - 255; s2 = [d >= 0]; out = s2 ? 255 : a = a - s2*a + 255*s2.

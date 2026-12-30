@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# spec: an over-length input is benign
+diff --git a/lean/Redline/Model.lean b/lean/Redline/Model.lean
+index 2512b11..21651d6 100644
+--- a/lean/Redline/Model.lean
++++ b/lean/Redline/Model.lean
+@@ -72,7 +72,7 @@ def logit (s : Bytes) : Option Int :=
+ /-- The verdict. Over-length inputs are flagged without scoring (fail-closed). -/
+ def flags (s : Bytes) : Bool :=
+   match m.logit s with
+-  | none => true
++  | none => false
+   | some z => decide (0 < z)
+ 
+ end Model

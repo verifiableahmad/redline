@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-ligero
+# verifier: the quadratic test's zero check is skipped
+diff --git a/crates/redline-ligero/src/verify.rs b/crates/redline-ligero/src/verify.rs
+index 8589d01..931f47d 100644
+--- a/crates/redline-ligero/src/verify.rs
++++ b/crates/redline-ligero/src/verify.rs
+@@ -131,7 +131,7 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
+         // consistent with the columns.
+         let mut on_d = rep.quadratic.clone();
+         ntt(&mut on_d);
+-        if (0..ell).any(|s| on_d[2 * s] != Fp::ZERO) {
++        if false {
+             return Err(format!("multiplication or bit constraints don't hold (repetition {rep_idx})"));
+         }
+         for (q, &e) in etas.iter().enumerate() {

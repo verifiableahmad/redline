@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# spec: activations clamp at 254
+diff --git a/lean/Redline/Model.lean b/lean/Redline/Model.lean
+index 2512b11..ca782d9 100644
+--- a/lean/Redline/Model.lean
++++ b/lean/Redline/Model.lean
+@@ -38,7 +38,7 @@ structure Model where
+   b2 : Int
+ 
+ /-- `clamp(⌊v / 2^s⌋, 0, 255)`. -/
+-def act (v : Int) (s : Nat) : Int := min (max (v / ((2 ^ s : Nat) : Int)) 0) 255
++def act (v : Int) (s : Nat) : Int := min (max (v / ((2 ^ s : Nat) : Int)) 0) 254
+ 
+ /-- A byte string. An array, so the executable spec reads a byte in constant time. -/
+ abbrev Bytes := Array Nat

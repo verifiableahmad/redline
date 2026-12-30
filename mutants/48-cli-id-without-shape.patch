@@ -1,0 +1,14 @@
+# expect-fail: cargo test -q -p redline-cli
+# commitment id doesn't hash the shape (Z1)
+diff --git a/crates/redline-cli/src/zk.rs b/crates/redline-cli/src/zk.rs
+index 167e455..a31e86c 100644
+--- a/crates/redline-cli/src/zk.rs
++++ b/crates/redline-cli/src/zk.rs
+@@ -102,7 +102,6 @@ impl Commitment {
+         h.update(b"redline-commitment-v1");
+         // Fixed-width fields, so the concatenation is injective.
+         h.update(&self.wc.params.to_bytes());
+-        h.update(&self.shape.to_bytes());
+         h.update(&(self.wc.count as u64).to_le_bytes());
+         h.update(&self.wc.root);
+         h.finalize()

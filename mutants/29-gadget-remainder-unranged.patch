@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# floor_shift: the remainder is a free witness, not s bits
+diff --git a/crates/redline-circuit/src/gadgets.rs b/crates/redline-circuit/src/gadgets.rs
+index 7abe955..e242c80 100644
+--- a/crates/redline-circuit/src/gadgets.rs
++++ b/crates/redline-circuit/src/gadgets.rs
+@@ -84,7 +84,7 @@ impl Builder {
+             }
+         }
+         let q = self.witness_fp(qv);
+-        let (_, r) = self.alloc_bits(rv, s);
++        let r = Lc::var(self.witness(rv));
+         self.assert_zero(Lc::var(q).times(1 << s).plus(&r).minus(v));
+         let sign = self.signed_range(&Lc::var(q), qbits);
+         #[cfg(test)]

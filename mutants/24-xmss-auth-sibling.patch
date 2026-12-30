@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# xmss: the auth path holds the node itself, not its sibling
+diff --git a/crates/redline-crypto/src/xmss.rs b/crates/redline-crypto/src/xmss.rs
+index 36c91d7..ae96c44 100644
+--- a/crates/redline-crypto/src/xmss.rs
++++ b/crates/redline-crypto/src/xmss.rs
+@@ -167,7 +167,7 @@ impl SecretKey {
+         let r = h.finalize();
+         let d = message_digest(&pk, leaf, &r, msg);
+         let wots = digits(&d).iter().enumerate().map(|(c, &b)| chain(&self.seed, leaf, c as u32, self.chain_secret(leaf, c as u32), 0, b)).collect();
+-        let auth = (0..self.height as usize).map(|h| tree[h][(leaf as usize >> h) ^ 1]).collect();
++        let auth = (0..self.height as usize).map(|h| tree[h][leaf as usize >> h]).collect();
+         Ok(Signature { leaf, r, wots, auth })
+     }
+ }

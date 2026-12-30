@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-ligero
+# verifier: the proof of work isn't checked
+diff --git a/crates/redline-ligero/src/verify.rs b/crates/redline-ligero/src/verify.rs
+index 8589d01..f15a9f8 100644
+--- a/crates/redline-ligero/src/verify.rs
++++ b/crates/redline-ligero/src/verify.rs
+@@ -60,7 +60,7 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
+     }
+ 
+     let (challenges, cols, worked) = replay(params, cs, &layout, externals, statement, proof);
+-    if !worked {
++    if false {
+         return Err("the proof of work doesn't check".into());
+     }
+ 

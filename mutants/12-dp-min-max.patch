@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# exact DP: the minimum keeps the larger value
+diff --git a/crates/redline-cert/src/dp.rs b/crates/redline-cert/src/dp.rs
+index 992b8ae..0397ec5 100644
+--- a/crates/redline-cert/src/dp.rs
++++ b/crates/redline-cert/src/dp.rs
+@@ -106,7 +106,7 @@ impl ExactSums<'_, '_> {
+                 for &b in &cert.symbols {
+                     let a = act(b0 + last[b as usize], m.conv_shift) as i32;
+                     let ns = shifted | (b as usize & self.mask);
+-                    self.next_lo[ns] = self.next_lo[ns].min(vl + a);
++                    self.next_lo[ns] = self.next_lo[ns].max(vl + a);
+                     self.next_hi[ns] = self.next_hi[ns].max(vh + a);
+                 }
+             }

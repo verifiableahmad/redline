@@ -1,0 +1,15 @@
+# expect-fail: cd lean && lake build
+# shapes: WellFormed allows 52-bit weights (F3)
+diff --git a/lean/Redline/Shape.lean b/lean/Redline/Shape.lean
+index 93fd5dd..e08b146 100644
+--- a/lean/Redline/Shape.lean
++++ b/lean/Redline/Shape.lean
+@@ -83,7 +83,7 @@ structure WellFormed : Prop where
+   maxLen : s.width ≤ s.maxLen ∧ s.maxLen ≤ 2 ^ 16
+   convShift : s.convShift ≤ 32
+   shift1 : s.shift1 ≤ 32
+-  weightBits : s.weightBits ≤ 21
++  weightBits : s.weightBits ≤ 52
+   convQ : 1 ≤ s.convQBits ∧ s.convQBits ≤ 48
+   hiddenQ : 1 ≤ s.hiddenQBits ∧ s.hiddenQBits ≤ 48
+   logit : 1 ≤ s.logitBits ∧ s.logitBits ≤ 48

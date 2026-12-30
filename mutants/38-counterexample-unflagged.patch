@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# counterexample circuit: x need not be flagged
+diff --git a/crates/redline-circuit/src/counterexample.rs b/crates/redline-circuit/src/counterexample.rs
+index f9468c5..2cbcdfa 100644
+--- a/crates/redline-circuit/src/counterexample.rs
++++ b/crates/redline-circuit/src/counterexample.rs
+@@ -74,7 +74,7 @@ pub fn build(st: &CounterStatement, witness: Option<(&Model, &[u8])>) -> Result<
+ 
+     // G(x) = flagged.
+     let z_x = f.logit(&mut b, &inside_lcs, n + 1 - sh.width);
+-    b.assert_ge(&z_x, 1, sh.logit_bits());
++    b.assert_ge(&z_x, 0, sh.logit_bits());
+ 
+     // G(x||alpha) = benign: add the windows that touch the suffix.
+     let nwin = n + a + 1 - sh.width;

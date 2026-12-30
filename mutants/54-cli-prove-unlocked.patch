@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cli
+# prove opens the commitment without the lock (Z9)
+diff --git a/crates/redline-cli/src/zk.rs b/crates/redline-cli/src/zk.rs
+index 167e455..4ddf418 100644
+--- a/crates/redline-cli/src/zk.rs
++++ b/crates/redline-cli/src/zk.rs
+@@ -516,7 +516,7 @@ fn build_recommit(args: &Args, c: &Commitment, model: &Model) -> Result<Proving,
+ pub fn cmd_prove(args: &Args) -> Result<(), String> {
+     let c = commitment_from_text(&read(args.req("commitment")?)?)?;
+     // Held to the end, so no other process proves from the same count.
+-    let _lock = state::lock(args.req("secret")?)?;
++    let _lock = ();
+     let o = open_weights(args, &c)?;
+     let start = Instant::now();
+     let p = match args.req("claim")? {

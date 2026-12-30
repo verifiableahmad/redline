@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# linear: the pooling floor is undone with the wrong slack
+diff --git a/crates/redline-cert/src/linear.rs b/crates/redline-cert/src/linear.rs
+index 0b6e1ae..546633b 100644
+--- a/crates/redline-cert/src/linear.rs
++++ b/crates/redline-cert/src/linear.rs
+@@ -56,7 +56,7 @@ impl Certifier<'_> {
+         for (&l, &f) in lambda.iter().zip(&self.fixed) {
+             numer += l * f as i128;
+             if l > 0 {
+-                numer -= l * (nwin - 1);
++                numer -= l * (nwin - 2);
+             }
+         }
+         for i in (n + 1 - w)..n.min(n + k + 1 - w) {

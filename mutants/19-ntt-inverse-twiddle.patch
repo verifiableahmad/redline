@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-crypto
+# ntt: the inverse transform uses forward twiddles
+diff --git a/crates/redline-crypto/src/ntt.rs b/crates/redline-crypto/src/ntt.rs
+index 3e15069..42f92ea 100644
+--- a/crates/redline-crypto/src/ntt.rs
++++ b/crates/redline-crypto/src/ntt.rs
+@@ -48,7 +48,7 @@ fn transform(a: &mut [Fp], inverse: bool) {
+         let len = 2 * half;
+         let mut w_len = Fp::root_of_unity(len.trailing_zeros());
+         if inverse {
+-            w_len = w_len.inverse().unwrap();
++            w_len = w_len.pow(1);
+         }
+         for chunk in a.chunks_mut(len) {
+             let mut w = Fp::ONE;

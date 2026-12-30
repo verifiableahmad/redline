@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-circuit
+# select: the gate is added to the wrong side
+diff --git a/crates/redline-circuit/src/gadgets.rs b/crates/redline-circuit/src/gadgets.rs
+index 7abe955..bba3128 100644
+--- a/crates/redline-circuit/src/gadgets.rs
++++ b/crates/redline-circuit/src/gadgets.rs
+@@ -129,7 +129,7 @@ impl Builder {
+     pub fn select(&mut self, bit: Var, a: &Lc, b: &Lc) -> Lc {
+         let diff = self.materialize(&a.minus(b));
+         let chosen = self.mul(bit, diff);
+-        b.plus(&Lc::var(chosen))
++        a.plus(&Lc::var(chosen))
+     }
+ }
+ 

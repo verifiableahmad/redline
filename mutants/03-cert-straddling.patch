@@ -1,0 +1,15 @@
+# expect-fail: cargo test -q -p redline-cert
+# interval: the first straddling window is skipped
+diff --git a/crates/redline-cert/src/lib.rs b/crates/redline-cert/src/lib.rs
+index 72a9f18..e7b9265 100644
+--- a/crates/redline-cert/src/lib.rs
++++ b/crates/redline-cert/src/lib.rs
+@@ -121,7 +121,7 @@ impl<'a> Certifier<'a> {
+         let nwin = (n + k - w + 1) as i64;
+         // Windows starting in n-w+1..n straddle the boundary (those that exist, i.e. start <= n+k-w);
+         // windows starting at n..=n+k-w lie entirely in the suffix and share one interval.
+-        let straddling = (n + 1 - w)..n.min(n + k + 1 - w);
++        let straddling = (n + 2 - w)..n.min(n + k + 1 - w);
+         let inside = (k + 1).saturating_sub(w) as i64;
+ 
+         let (mut p_lo, mut p_hi) = (Vec::with_capacity(m.channels), Vec::with_capacity(m.channels));

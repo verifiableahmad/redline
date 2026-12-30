@@ -297,6 +297,47 @@ Tests:
 - Eight distinct planted verifier bugs are all caught. Four of them, the zero check
   and the three column checks, got past the first tests, which is why the hook exists.
 
+Hiding (simulator sketch). Per proof, the verifier sees: the roots, the three test
+polynomials of each repetition, and t opened columns with their salts and paths.
+- Where randomness comes from: every proof draws its own from the OS (row random slots,
+  mask rows, salts). A vector commitment's randomness comes from its secret seed, and
+  never feeds a proof's masks, so masks don't repeat across proofs.
+- Fixed by the statement: the circuit, the layout and the external roots.
+- Openings: a row is a polynomial of degree < k whose k - ℓ random slots on H are
+  uniform. Openings at T distinct points outside H are uniform and independent of the
+  message as long as the T × (k - ℓ) matrix of Lagrange values at the random slots has
+  rank T, which holds for T ≤ k - ℓ. The proof matrix is fresh each proof, so T = t.
+  The weight matrix is reused, so its openings add up: that is the budget
+  ⌊(k - ℓ)/t⌋. `zk_tests` checks the rank condition on real openings, and that it
+  fails one proof past the budget.
+- Code test: Σ r_i·p_i plus a uniform row of degree < k at weight 1, so the polynomial
+  is uniform. A simulator picks it uniformly, picks the other rows' openings uniformly,
+  and solves for the mask row's openings.
+- Linear test: the mask A + X^k·B is uniform among polynomials of degree < 2k with
+  Σ_H = 0. The honest part has Σ_H = rᵀb, so the polynomial is uniform among those
+  with Σ_H = rᵀb, which is what the verifier checks. The mask rows' openings follow
+  from the polynomial, since it fixes A and B.
+- Quadratic test: the mask is uniform among polynomials of degree < 2k that vanish on
+  the message points. The honest part also vanishes there, so the polynomial is uniform
+  in that subspace, and again it fixes the mask rows' openings.
+- Salts: uniform, so the unopened leaves say nothing about their columns.
+- Tests (`zk_tests.rs`): opened columns differ from the zero-padded encoding of their
+  messages; each test polynomial differs from its unmasked version in every
+  coefficient; prover randomness fills 16 buckets evenly. A mutant that zeroes the
+  random slots and mask rows passes every other test, and fails these.
+
+Binding across proofs. A claim pairs with others on the same `C_G` (a certificate
+with an accuracy claim, or a recommit), which needs every verifying proof to use the
+same weights.
+- The code test combines every row, the weight rows included, so each proof's
+  column check is also a proximity test of the weight matrix.
+- If the weight matrix is far from every codeword, a proof passes only with the column
+  error. If it is close, unique decoding fixes one codeword, so one weight vector,
+  determined by the commitment and not by the proof.
+- So up to that error per proof, all verifying proofs against `C_G` agree on the
+  weights. `zk_tests` builds a two-faced matrix (W1 on half the columns, W2 on the
+  rest, one root) and checks that no proof about either verifies.
+
 ### 6.3 First real proof
 
 Setup: the certified-trained deepset guard (12,593 weights, |w| < 2^17), the held-out

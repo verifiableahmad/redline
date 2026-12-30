@@ -57,7 +57,7 @@ pub fn build(st: &CounterStatement, witness: Option<(&Model, &[u8])>) -> Result<
     if n < sh.width {
         return Err("prompt shorter than one window".into());
     }
-    if n + a > sh.max_len {
+    if n.saturating_add(a) > sh.max_len {
         return Err("x plus the suffix would exceed max_len, where the guard fails closed: no suffix this long can evade".into());
     }
     let mut b = Builder::new(witness.is_some());
@@ -134,6 +134,7 @@ mod tests {
         let st = |length| CounterStatement { shape: Shape::of(&model), x: x.clone(), alphabet: alphabet.clone(), length };
         assert!(build(&st(0), None).is_err());
         assert!(build(&st(model.max_len), None).is_err(), "over-length is fail-closed");
+        assert!(build(&st(usize::MAX), None).is_err(), "a length that overflows is over-length too");
         assert!(build(&st(2), Some((&model, b"zz"))).is_err(), "suffix outside the alphabet");
         assert!(build(&st(2), Some((&model, b"a"))).is_err(), "wrong length");
     }

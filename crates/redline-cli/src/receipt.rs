@@ -71,7 +71,8 @@ pub fn cmd_keygen(args: &Args) -> Result<(), String> {
 
 pub struct Receipt {
     pub key: Digest,
-    pub weights: Digest,
+    /// The id of the weight commitment the verdict is about.
+    pub commitment: Digest,
     pub input: Digest,
     pub length: usize,
     pub flagged: bool,
@@ -90,9 +91,9 @@ fn input_digest(salt: &Digest, input: &[u8]) -> Digest {
 impl Receipt {
     /// What the lab signs.
     fn message(&self) -> Vec<u8> {
-        let mut out = b"redline-receipt-v0".to_vec();
+        let mut out = b"redline-receipt-v1".to_vec();
         out.extend(self.key);
-        out.extend(self.weights);
+        out.extend(self.commitment);
         out.extend(self.input);
         out.extend((self.length as u64).to_le_bytes());
         out.push(self.flagged as u8);
@@ -101,9 +102,9 @@ impl Receipt {
 
     fn to_text(&self) -> String {
         format!(
-            "redline-receipt v0\nkey {}\nweights {}\ninput-sha256 {}\nlength {}\nverdict {}\nsignature {}\n",
+            "redline-receipt v1\nkey {}\ncommitment {}\ninput-sha256 {}\nlength {}\nverdict {}\nsignature {}\n",
             to_hex(&self.key),
-            to_hex(&self.weights),
+            to_hex(&self.commitment),
             to_hex(&self.input),
             self.length,
             verdict_word(self.flagged),
@@ -112,10 +113,10 @@ impl Receipt {
     }
 
     pub(crate) fn from_text(text: &str) -> Result<Receipt, String> {
-        let f = fields(text, "redline-receipt v0")?;
+        let f = fields(text, "redline-receipt v1")?;
         Ok(Receipt {
             key: hex32(get(&f, "key")?)?,
-            weights: hex32(get(&f, "weights")?)?,
+            commitment: hex32(get(&f, "commitment")?)?,
             input: hex32(get(&f, "input-sha256")?)?,
             length: num(&f, "length")?,
             flagged: match get(&f, "verdict")? {
@@ -128,11 +129,11 @@ impl Receipt {
     }
 
     /// The signature is the named key's, over this receipt, about this commitment.
-    pub(crate) fn check(&self, pk: &PublicKey, weights_root: &Digest) -> Result<(), String> {
+    pub(crate) fn check(&self, pk: &PublicKey, commitment: &Digest) -> Result<(), String> {
         if self.key != xmss::key_id(pk) {
             return Err("REJECTED: the receipt is signed by another key".into());
         }
-        if &self.weights != weights_root {
+        if &self.commitment != commitment {
             return Err("REJECTED: the receipt is about another weight commitment".into());
         }
         let sig = Signature::from_bytes(&self.signature, pk.height)?;
@@ -179,7 +180,7 @@ pub fn cmd_receipt(args: &Args) -> Result<(), String> {
     };
     let mut r = Receipt {
         key: xmss::key_id(&pk),
-        weights: c.wc.root,
+        commitment: c.id(),
         input: input_digest(&salt, &input),
         length: input.len(),
         flagged: o.model.flags(&input),
@@ -201,8 +202,8 @@ pub fn cmd_check_receipt(args: &Args) -> Result<(), String> {
     let pk = key_from_text(&read(args.req("key")?)?)?;
     let c = commitment_from_text(&read(args.req("commitment")?)?)?;
     let r = Receipt::from_text(&read(args.req("receipt")?)?)?;
-    r.check(&pk, &c.wc.root)?;
-    println!("SIGNED: the lab's guard (weights {}) said {} on a {}-byte input", &to_hex(&c.wc.root)[..16], verdict_word(r.flagged), r.length);
+    r.check(&pk, &c.id())?;
+    println!("SIGNED: the lab's guard (commitment {}) said {} on a {}-byte input", &to_hex(&c.id())[..16], verdict_word(r.flagged), r.length);
     if let Some(path) = args.0.get("open") {
         let input = read_opening(path, &r)?;
         println!("OPENS: the input is {:?}", String::from_utf8_lossy(&input));
@@ -217,8 +218,8 @@ pub fn cmd_evasion(args: &Args) -> Result<(), String> {
     let alphabet = args.alphabet()?;
     let flagged = Receipt::from_text(&read(args.req("flagged")?)?)?;
     let benign = Receipt::from_text(&read(args.req("benign")?)?)?;
-    flagged.check(&pk, &c.wc.root)?;
-    benign.check(&pk, &c.wc.root)?;
+    flagged.check(&pk, &c.id())?;
+    benign.check(&pk, &c.id())?;
     if !flagged.flagged || benign.flagged {
         return Err("REJECTED: needs a flagged receipt for x and a benign one for x plus a suffix".into());
     }
@@ -257,7 +258,7 @@ mod tests {
     #[test]
     fn receipts_round_trip_and_bind_every_field() {
         let (pk, mut sk) = xmss::keygen(2, [1; 32], [2; 32]).unwrap();
-        let mut r = Receipt { key: xmss::key_id(&pk), weights: [3; 32], input: input_digest(&[4; 32], b"hi"), length: 2, flagged: true, signature: vec![] };
+        let mut r = Receipt { key: xmss::key_id(&pk), commitment: [3; 32], input: input_digest(&[4; 32], b"hi"), length: 2, flagged: true, signature: vec![] };
         r.signature = sk.sign(&r.message()).unwrap().to_bytes();
         let back = Receipt::from_text(&r.to_text()).unwrap();
         assert_eq!(back.to_text(), r.to_text());
@@ -269,12 +270,12 @@ mod tests {
             ("verdict", |r| r.flagged = false),
             ("length", |r| r.length = 3),
             ("input", |r| r.input[0] ^= 1),
-            ("weights", |r| r.weights[0] ^= 1),
+            ("commitment", |r| r.commitment[0] ^= 1),
         ];
         for (name, edit) in edits {
             let mut bad = Receipt::from_text(&r.to_text()).unwrap();
             edit(&mut bad);
-            assert!(bad.check(&pk, &bad.weights.clone()).is_err(), "edited {name}");
+            assert!(bad.check(&pk, &bad.commitment.clone()).is_err(), "edited {name}");
         }
         let (other, _) = xmss::keygen(2, [5; 32], [2; 32]).unwrap();
         assert!(back.check(&other, &[3; 32]).is_err(), "other key");

@@ -183,9 +183,10 @@ test injection through with the 2-byte suffix `55`.
 ## Checking it
 
 ```sh
-cargo test                               # 140 tests, about 20 s
+cargo test                               # 142 tests, about 20 s
 (cd lean && lake build)                  # checks the proofs, their axioms and the parser
 scripts/lean-difftest.sh                 # Rust vs Lean on random models; add GUARD DATA pairs for more
+scripts/mutants.sh                       # 70 planted bugs, each must fail its test (about 3 min)
 ```
 
 ## More

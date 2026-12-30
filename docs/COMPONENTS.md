@@ -497,10 +497,17 @@ and anyone holding the board can check it.
   bound and every attack result is checked against the truth.
 - Differential tests. The circuits must reproduce the Rust reference exactly, and the
   Lean spec must reproduce Rust (section 11).
-- Mutation testing. Bugs were planted by hand (48 in the Rust code, 7 in signatures, 19
-  in Lean), and each must make some test fail. When one didn't, the tests were
-  improved. Two signature mutants survive because they're equivalent: they don't make
-  the scheme insecure.
+- Mutation testing. Planted bugs are kept as patches in `mutants/`: 47 in the Rust
+  code, 7 in signatures and 16 in Lean. Each patch names the command that must fail,
+  and `scripts/mutants.sh` applies each one, runs it, and reverts it, in about three
+  minutes. Two signature mutants survive because they're equivalent: they don't make
+  the scheme insecure. The original hand-planted set (48, 7 and 19) wasn't kept, so
+  `mutants/` recreates it from the docs, plus a mutant for each fix of review 1.
+  Recreating it found three survivors, each now killed by a new test: the exact DP
+  stopping one length before max_len, the certificate circuit failing closed one length
+  early, and a verifier that skips the proof-of-work check. A fourth, a signature
+  digest without the public seed, turned out equivalent (the root already depends on
+  the seed) and was replaced.
 - Lying provers. An honest witness satisfies an under-constrained circuit too, so
   honest tests can't find a missing constraint. The circuit builder has a test-only
   `lie` mode that produces forged but internally consistent witnesses (wrong quotients,

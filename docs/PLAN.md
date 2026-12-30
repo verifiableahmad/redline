@@ -618,10 +618,12 @@ Lean 4.35, core only (no Mathlib). `lean/README.md` has the details.
   saturated, over 3 alphabets, plus any guards given, with inputs at and past
   `max_len`. Both deepset guards agree on every vector. The link assumes i64 never
   overflows, which `PARAM_BOUND` ensures for loaded guards.
-- Mutation check: 19 planted bugs in the spec and the checker are all caught: 16 by
+- Mutation check: 19 planted bugs in the spec and the checker were all caught: 16 by
   the proof, and 3 by the vectors (clamp at 254, pad byte, flag at z = 0). The vectors
   first missed two of the three: random models never saturated, and no input was
-  shorter than a window. Then verdicts weren't compared. Each gap was fixed.
+  shorter than a window. Then verdicts weren't compared. Each gap was fixed. That set
+  wasn't kept; `mutants/55-…` to `70-…` recreate 16 of them, with the shape, parser and
+  `modelOf` order, and `scripts/mutants.sh` reruns them.
 - A performance trap: The executable spec first recomputed every pooled feature
   for every hidden unit. A closure over a `let` doesn't cache, because the compiler
   moves the `let` inside the closure. `tabulate` now returns an `Array`: from 13 s to 0.08 s
@@ -635,6 +637,7 @@ Lean 4.35, core only (no Mathlib). `lean/README.md` has the details.
 
 ```sh
 cargo test                                    # all crates
+scripts/mutants.sh                            # 70 planted bugs, each must fail its test (about 3 min)
 cargo build --release
 R=./target/release/redline
 $R synth --out /tmp/synth.tsv --n 4000 --seed 1

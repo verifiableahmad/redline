@@ -116,11 +116,13 @@ below 2^40 (docs/PLAN.md §3.3). The parser is checked on a hand-written guard w
 are worked out by hand (`Checks.lean`), so a wrong parse can't hide behind a matching
 wrong Rust writer.
 
-Mutation check: 19 planted bugs in the spec and the checker are all caught:
-- 16 by the proof, which stops compiling: dropped bias, wrong window counts, missing sign split, radius overcount, fail-closed one length early, an over-length input treated as benign, and others;
-- 3 by the differential test: clamp at 254, wrong pad byte, and flagging at z = 0.
+Mutation check (`mutants/55-…` to `70-…`, run by `scripts/mutants.sh`): 16 planted
+bugs in the spec, the checker, the shapes, the parser and `modelOf` are all caught.
+They recreate the original 19, which weren't kept.
+- 14 by `lake build`: dropped bias, wrong window counts, missing sign split, a swapped head side, radius overcount, fail-closed one length early, an over-length input treated as benign, 52-bit weights in `WellFormed`, a misread table, a misread `w1`, and clamp at 254;
+- 2 by the differential test: wrong pad byte, and flagging at z = 0.
 
-The proof can't see those three, because each changes the spec without breaking anything the proof uses. For example, with clamp at 254 the spec is still monotone. The vectors are there to catch exactly that, by pinning the spec to Rust.
+The proof can't see those two, because each changes the spec without breaking anything the proof uses. The vectors are there to catch exactly that, by pinning the spec to Rust. Clamp at 254 used to be one of them: the checker's proof only needs `act` monotone. The gadget proof now pins the clamp, because the circuit's `act` gadget computes min(·, 255).
 
 ## Not covered yet
 

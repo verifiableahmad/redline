@@ -37,17 +37,21 @@ pub enum TestKind {
 /// Test hook for playing a cheating prover that keeps the transcript consistent:
 /// `messages` rewrites the data rows before commitment, and `poly` rewrites each test
 /// polynomial *before* it is absorbed, so every later challenge follows from the lie.
+/// `observe` sees every row of the proof matrix, randomness and masks included, as
+/// values on H, so hiding tests can tell what the proof would look like without them.
 #[doc(hidden)]
 pub struct Tamper<'a> {
     pub messages: &'a dyn Fn(&mut [Vec<Fp>]),
     pub poly: &'a dyn Fn(TestKind, &mut Vec<Fp>),
+    pub observe: &'a dyn Fn(&[Vec<Fp>]),
 }
 
 impl Default for Tamper<'_> {
     fn default() -> Self {
         fn rows(_: &mut [Vec<Fp>]) {}
         fn poly(_: TestKind, _: &mut Vec<Fp>) {}
-        Tamper { messages: &rows, poly: &poly }
+        fn observe(_: &[Vec<Fp>]) {}
+        Tamper { messages: &rows, poly: &poly, observe: &observe }
     }
 }
 
@@ -92,6 +96,7 @@ pub fn prove_tampered(
         rows.push(a);
         rows.push(b);
     }
+    (tamper.observe)(&rows);
     let u = Matrix::commit(&code, rows, &mut rng);
     let mut t = protocol::start(params, statement, &commitments, &u.root());
     // Every row's coefficients in global order: externals, then U.

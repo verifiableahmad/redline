@@ -10,6 +10,34 @@ use crate::matrix::verify_opening;
 use crate::proof::Proof;
 use crate::{Code, Params, VectorCommitment, eval, protocol};
 
+/// One repetition's challenges: code, linear and quadratic.
+pub(crate) type RepChallenges = (Vec<Fp>, Vec<Fp>, Vec<Fp>);
+
+/// Replay the transcript to recover every challenge and the opened columns.
+pub(crate) fn replay(
+    params: &Params,
+    cs: &ConstraintSystem,
+    layout: &Layout,
+    externals: &[&VectorCommitment],
+    statement: &[u8],
+    proof: &Proof,
+) -> (Vec<RepChallenges>, Vec<usize>) {
+    let ext_total = layout.ext_total();
+    let mut t = protocol::start(params, statement, externals, &proof.root_u);
+    let mut challenges = Vec::with_capacity(proof.reps.len());
+    for (i, rep) in proof.reps.iter().enumerate() {
+        let mut r_code = protocol::expand(&mut t, b"code", ext_total + layout.u_rows());
+        r_code[ext_total + layout.masks(i).code] = Fp::ONE;
+        t.absorb_fps(b"code-poly", &rep.code);
+        let r_lin = protocol::expand(&mut t, b"linear", num_linear(cs));
+        t.absorb_fps(b"linear-poly", &rep.linear);
+        let r_quad = protocol::expand(&mut t, b"quadratic", layout.quad_triples().len());
+        t.absorb_fps(b"quadratic-poly", &rep.quadratic);
+        challenges.push((r_code, r_lin, r_quad));
+    }
+    (challenges, protocol::columns(&mut t, params.n(), params.t))
+}
+
 /// Check `proof` for the circuit `cs` (rebuilt by the verifier from public data), the
 /// public statement bytes, and the external commitments: the weights, then the input
 /// if the circuit has one.
@@ -29,20 +57,7 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
         return Err("malformed proof".into());
     }
 
-    // Replay the transcript to recover every challenge.
-    let mut t = protocol::start(params, statement, externals, &proof.root_u);
-    let mut challenges = Vec::with_capacity(params.sigma);
-    for rep in &proof.reps {
-        let mut r_code = protocol::expand(&mut t, b"code", ext_total + layout.u_rows());
-        r_code[ext_total + layout.masks(challenges.len()).code] = Fp::ONE;
-        t.absorb_fps(b"code-poly", &rep.code);
-        let r_lin = protocol::expand(&mut t, b"linear", num_linear(cs));
-        t.absorb_fps(b"linear-poly", &rep.linear);
-        let r_quad = protocol::expand(&mut t, b"quadratic", layout.quad_triples().len());
-        t.absorb_fps(b"quadratic-poly", &rep.quadratic);
-        challenges.push((r_code, r_lin, r_quad));
-    }
-    let cols = protocol::columns(&mut t, n, params.t);
+    let (challenges, cols) = replay(params, cs, &layout, externals, statement, proof);
 
     // Openings are the committed columns.
     // A proof made for another statement or commitment was challenged at other columns,

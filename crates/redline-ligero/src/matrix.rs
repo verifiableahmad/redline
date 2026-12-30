@@ -37,10 +37,14 @@ impl Matrix {
     pub fn commit(code: &Code, rows: Vec<Vec<Fp>>, rng: &mut HashRng) -> Matrix {
         let (coeffs, words): (Vec<_>, Vec<_>) = rows.iter().map(|r| code.encode(r)).unzip();
         let salts: Vec<[u8; 32]> = (0..code.n).map(|_| rng.bytes32()).collect();
-        let leaves = (0..code.n)
-            .map(|j| column_leaf(&salts[j], &words.iter().map(|w: &Vec<Fp>| w[j]).collect::<Vec<_>>()))
-            .collect();
-        Matrix { coeffs, code: words, salts, tree: MerkleTree::new(leaves) }
+        Matrix::from_parts(coeffs, words, salts)
+    }
+
+    /// Commit codewords as they are. Honest callers go through [`Matrix::commit`]; tests
+    /// use this to build matrices that are not what their coefficients encode.
+    pub(crate) fn from_parts(coeffs: Vec<Vec<Fp>>, code: Vec<Vec<Fp>>, salts: Vec<[u8; 32]>) -> Matrix {
+        let leaves = (0..salts.len()).map(|j| column_leaf(&salts[j], &code.iter().map(|w| w[j]).collect::<Vec<_>>())).collect();
+        Matrix { coeffs, code, salts, tree: MerkleTree::new(leaves) }
     }
 
     pub fn root(&self) -> Digest {

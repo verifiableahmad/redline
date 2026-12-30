@@ -23,6 +23,13 @@
 //! Each prover polynomial is masked by committed rows, then t random columns are opened
 //! and every test is checked at those points.
 //!
+//! Randomness. Each proof draws its own from the operating system (`HashRng::from_os`
+//! in `prove`): the random slots of its rows, its mask rows and its column salts. None of
+//! it derives from a commitment's seed, so masks never repeat across proofs. A vector
+//! commitment's randomness (its rows' random slots and salts) comes from its seed, which
+//! the caller draws from the OS once and keeps secret: that is what lets the lab open
+//! the same commitment in later proofs. `zk_tests` checks that each source is present.
+//!
 //! Soundness is about (1 - 1/4)^t from the column check at rate 1/4, so ~ 2^-78 for
 //! t = 189, plus negligible terms from the sigma repeated tests over F_p. Zero-knowledge
 //! needs t <= k - ell per matrix; the weight matrix is opened by every proof, so it stays
@@ -36,6 +43,8 @@ mod matrix;
 mod proof;
 mod prove;
 mod verify;
+#[cfg(test)]
+mod zk_tests;
 
 pub use matrix::{VectorCommitment, VectorSecret, commit_vector};
 pub use proof::{ColumnOpening, Proof, RepPolys};

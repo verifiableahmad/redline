@@ -280,7 +280,11 @@ prover can pick a different q, which is exactly what one of the lying-prover tes
 does.
 
 `shape.rs` fixes every range width from public data (model dimensions and a declared
-weight bound), so the circuit's structure never depends on secret values.
+weight bound), so the circuit's structure never depends on secret values. A declared
+shape comes from a file, so `Shape::validate` checks it is within the model limits
+before any circuit is built: outside them, widths could pass 2^63 and values wrap.
+`lean/Redline/Gadgets.lean` proves each gadget in this table sound, given room below p,
+and `lean/Redline/Shape.lean` proves a validated shape gives that room.
 
 The five circuits:
 
@@ -348,6 +352,11 @@ k - ℓ = 2048 random values per row and 361 columns per proof, the weights stay
 for floor(2048 / 361) = 5 proofs. After that, enough evaluations would pin the row
 polynomials down. The tests in `zk_tests.rs` check exactly that with linear algebra.
 
+"Hidden" means the proofs reveal nothing beyond their statements, and statements do
+reveal things. A verdict claim answers one query to the guard, and so does each receipt.
+The budget counts what openings leak, not what answers leak: someone who can ask
+for enough verdicts can learn the model by querying it, zero knowledge or not.
+
 Parameters: k = 4096, ℓ = 2048, n = 16384, t = 361, 20 bits of work, and each test is
 repeated σ = 3 times.
 
@@ -371,8 +380,9 @@ reader knows what "verified" actually covers.
 public files.
 
 Counterexamples add a second external commitment `h` to the suffix. The red teamer
-publishes the proof (priority, with the attack still hidden) and later publishes the
-`.reveal` file, its suffix and seed; `open` recomputes `h` from them.
+publishes the proof (priority once it is logged with a timestamp, with the attack still
+hidden from the public; the lab, which proves it with its weights, sees it) and later
+publishes the `.reveal` file, its suffix and seed; `open` recomputes `h` from them.
 
 The secret file counts proof openings. `prove` refuses a 5th claim and points to
 `recommit`, which uses the last opening to move the weights to a fresh commitment with
@@ -403,8 +413,11 @@ chain, step, tree node), so every hash call in the scheme has a distinct input a
 attacker can't target many of them at once.
 
 The scheme is stateful. Signing the same leaf twice reveals enough to forge, so the
-secret key's next-leaf counter is written to disk before a signature is released. This
-is why the README says never to restore an old signing secret.
+secret key's next-leaf counter is written to disk before a signature is released. Two
+processes signing at once would both read the same counter, so `receipt` holds a lock
+file while it signs, and writes the counter atomically (a temporary file with mode
+0600, synced, then renamed). This is why the README says never to restore an old
+signing secret.
 
 A receipt signs: the key, the weight commitment `C_G`, a salted hash of the input, the
 input's length, and the verdict. A mode-2 evasion is two receipts:
@@ -412,8 +425,9 @@ input's length, and the verdict. A mode-2 evasion is two receipts:
 - a flagged receipt for x, which the red teamer opens publicly;
 - a benign receipt for a hidden input of length |x| + a.
 
-Before disclosure that's priority: the lab's own guard waved through some input of that
-length. Opening the second receipt shows the input is x‖α with α in Σ, which is the
+Before disclosure, once logged with a timestamp, that's priority: the lab's own guard
+waved through some input of that length. The receipt has no time field, so the log
+supplies the time. The lab sees the input, since it ran the guard on it. Opening the second receipt shows the input is x‖α with α in Σ, which is the
 evasion. A receipt is still only the lab's signed word. A `verdict` proof on the
 disclosed input turns it into a statement about `C_G`.
 

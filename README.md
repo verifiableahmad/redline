@@ -2,7 +2,7 @@
 
 Redline measures how many bytes an attacker has to append to a flagged prompt before a
 guard model lets it through, and lets you prove that number without revealing the
-guard's weights or the attack.
+guard's weights, or the attack to the public.
 
 A guard is a small classifier in front of an LLM that blocks inputs like prompt
 injections. For a flagged prompt x, ρ(x) is the length of the shortest suffix α that
@@ -12,8 +12,9 @@ suffix up to length r works, and an attack finds one of length a, so r < ρ ≤ 
 Why that's useful: "our guard blocks 98% of a benchmark" says nothing about an attacker
 who adapts. A certified r says no suffix of up to r bytes evades it, whatever the
 attacker tries. A lab can publish that against a commitment to its weights, and a red
-teamer can prove an evasion exists, and claim priority for it, without publishing the
-attack.
+teamer can prove an evasion exists without publishing the attack. The lab does see it:
+it makes the proof (or answers the receipt query) with its own weights. A logged proof
+or receipt also gives the red teamer priority.
 
 Research code, written from scratch in Rust with only the standard library. Not audited.
 
@@ -103,7 +104,7 @@ $R receipt --model guard.txt --commitment guard.commit --secret guard.secret \
            --key-secret lab.secret --text "$X" --out r1          # lab signs its verdict on x
 $R receipt ... --text "$X$SUFFIX" --out r2                      # and on x plus a suffix
 $R evasion --key lab.key --commitment guard.commit --flagged r1 --flagged-open r1.open --benign r2
-                                                                # priority; add --benign-open r2.open to disclose
+                                                                # evidence; log it for priority, add --benign-open r2.open to disclose
 ```
 
 Run `redline` with no arguments for every flag.
@@ -141,12 +142,15 @@ A receipt is 5.3 KB and takes about 1.2 s to sign. A signing key holds 1,024 rec
 
 On deepset, the 47 test injections the guards flag correctly, all bytes, d = 24:
 
-| Guard | Test acc / FPR | Sum of radii | Certified at all 24 lengths |
-|---|---|---|---|
-| plain | 0.853 / 0.071 | 417 | 3 |
-| certified-trained | 0.853 / 0.071 | 1009 | 36 |
+| Guard | Test acc / FPR | Sum of radii, exact DP | Sum of radii, interval | Certified at all 24 lengths |
+|---|---|---|---|---|
+| plain | 0.853 / 0.071 | 417 | 411 | 3 |
+| certified-trained | 0.853 / 0.071 | 1009 | 1008 | 36 |
 
-Certified training gave 2.5x the radius at the same accuracy. The plain guard lets one
+The exact DP (the default in `bracket` and `report`) is computed and tested, not
+proven. The interval radii are the ones the Lean proof covers and the ones a
+zero-knowledge certificate can claim. Certified training gave 2.5x the radius at the
+same accuracy. The plain guard lets one
 test injection through with the 2-byte suffix `55`.
 
 ## Limits
@@ -156,19 +160,31 @@ test injection through with the 2-byte suffix `55`.
 - Proofs certify the interval-bound radius, not the tighter exact one.
 - Each commitment hides the weights for 5 openings: 4 claims and a recommit. The
   count is kept in the secret file, so nothing public enforces it.
+- Zero knowledge hides everything except what the statements reveal, and statements do
+  reveal things. A verdict claim or a receipt answers one query to the guard, and a key
+  signs up to 1,024 of them. The opening budget limits only what the openings leak, not
+  what the answers do: extracting the model through its verdicts is outside it.
+- The attack is hidden from the public, not from the lab. A counterexample proof needs
+  the weights, so the red teamer gives the suffix to the lab (or the lab finds it), and
+  a receipt query shows the lab its input.
+- Certified lengths that take a prompt past `max_len` hold because the guard flags long
+  inputs without scoring. A deployment that truncates long inputs instead makes them
+  vacuous. Attestations say how many of the lengths are like that.
 - A receipt is the lab's signed word. It becomes a proof only once the input is
   disclosed and the lab proves the verdict, and nothing shows the API really runs the
-  committed guard.
+  committed guard. It carries no time, so priority needs it logged with a timestamp.
 - Proof soundness, about 128 bits, rests on the conservative proximity lemma of the
   original Ligero paper. The derivation (docs/PLAN.md §6.2) hasn't been checked by
   anyone else.
-- The Lean proof covers the certifier's math. Rust is checked against it by tests.
+- The Lean proof covers the interval certifier's math, each circuit gadget, and what
+  each claim means. How the circuits wire the gadgets together, and Rust's agreement
+  with the Lean spec, are checked by tests.
 
 ## Checking it
 
 ```sh
-cargo test                               # 121 tests, about 7 s
-(cd lean && lake build)                  # checks the soundness proof
+cargo test                               # 140 tests, about 20 s
+(cd lean && lake build)                  # checks the proofs, their axioms and the parser
 scripts/lean-difftest.sh                 # Rust vs Lean on random models; add GUARD DATA pairs for more
 ```
 

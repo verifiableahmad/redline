@@ -104,7 +104,9 @@ pinning floor semantics on both sides is the countermeasure.
 ### 3.3 Value bounds
 Shape limits are w ≤ 16, C and H ≤ 1024, and max_len ≤ 2^16. Every parameter satisfies
 |v| ≤ 2^20. Together these keep every intermediate below 2^40: no i64 overflow, and no
-wraparound in a 64-bit proof field (R3).
+wraparound in a 64-bit proof field (R3). That holds for shapes within the limits, and a
+verifier builds circuits from a declared shape, so it checks the limits first
+(`Shape::validate`, `Shape.WellFormed` in Lean, which proves the room it gives).
 
 ### 3.4 Training and quantization (`crates/redline-train`, `crates/redline-data`)
 - Float twin: The integer model with the floors removed and each `act` replaced by a
@@ -213,7 +215,8 @@ Built in R3 (`crates/redline-crypto`), from scratch with tests and mutation chec
 None of it is audited or constant-time.
 
 Field: Goldilocks, p = 2^64 - 2^32 + 1. Native u64/u128 arithmetic, no bignum. Values
-stay below 2^40 (§3.3), so integer semantics embed without wraparound. Fiat-Shamir
+stay below 2^40 for shapes within the limits of §3.3, which the verifier checks, so
+integer semantics embed without wraparound. Fiat-Shamir
 challenges are base-field elements. One test over a 64-bit field is fooled with
 probability about n/p ≈ 2^-50, so each is repeated σ = 3 times (§6.2, soundness).
 
@@ -229,7 +232,9 @@ Everything else is linear. The same builder code runs for prover and verifier, s
 verifier rebuilds the circuit from public data alone.
 
 Gadgets keep field arithmetic equal to integer arithmetic by range-checking
-everything they introduce. All values stay below 2^41 in magnitude, against p/2 about 2^63.
+everything they introduce. For a shape that passes `Shape::validate`, all values stay
+below 2^41 in magnitude, against p/2 about 2^63; `lean/Redline/Gadgets.lean` proves each
+gadget sound given that room, and `lean/Redline/Shape.lean` derives the room.
 
 | Gadget | Constraint |
 |---|---|
@@ -324,6 +329,11 @@ polynomials of each repetition, and t opened columns with their salts and paths.
   messages; each test polynomial differs from its unmasked version in every
   coefficient; prover randomness fills 16 buckets evenly. A mutant that zeroes the
   random slots and mask rows passes every other test, and fails these.
+- What this hides: everything beyond what the statements reveal. Statements reveal
+  things: a `verdict` claim, or a receipt, is one query to the guard on an input the
+  lab or a client picks, and a signing key answers up to 1,024. The budget ⌊(k - ℓ)/t⌋
+  bounds what the openings leak, not what the answers do. Extracting the model through
+  its verdicts is outside zero knowledge.
 
 Binding across proofs. A claim pairs with others on the same `C_G` (a certificate
 with an accuracy claim, or a recommit), which needs every verifying proof to use the
@@ -431,8 +441,10 @@ circuits.
     position).
   - h is the root of α's commitment matrix. It is binding (SHA-256 Merkle) and hiding
     (salted leaves, random row padding). *Opening* means publishing α and its seed:
-    anyone recomputes the root (`redline open`). This gives the lifecycle "publish h
-    for priority, prove it evades, disclose later".
+    anyone recomputes the root (`redline open`). This gives the lifecycle "publish h,
+    prove it evades, disclose later". Publishing gives priority once it is logged
+    somewhere with a timestamp. The suffix is hidden from the public, not from the lab,
+    which makes the proof with its weights in mode 1.
   - Lying-prover tests cover a double one-hot, a one-hot naming another byte, and an
     unflagged prompt.
 - Accuracy: For each benign prompt, the flag bit is the sign of z - 1. The sum of
@@ -499,7 +511,10 @@ XMSS-style Merkle tree of height h (default 10, so 1,024 one-time keys).
 - Compatibility: It follows RFC 8391 in structure but is not byte-compatible: no
   bitmasks, and different addresses.
 - Statefulness: The secret's `next` leaf is written before a signature is
-  released.
+  released. Across processes that needs the lock: `receipt` takes `SECRET.lock`
+  (`create_new`), writes the state to a temporary file with mode 0600, syncs it and
+  renames it over the secret, and only then releases the signature. Six concurrent
+  signers never share a leaf (`crates/redline-cli/tests/state.rs`).
 
 Costs: a signature is 2,500 bytes and keygen takes 0.6 s. Signing currently
 rebuilds the tree, 0.6 s per pass; BDS traversal would remove that.
@@ -529,8 +544,9 @@ The client keeps the opening (input and salt).
 - the first is flagged and opens to x;
 - the second is benign and longer.
 
-Before disclosure, that is priority: a hidden (|x| + a)-byte input was waved
-through. With `--benign-open`, it checks the input is x‖α with α ∈ Σ, which is the
+Before disclosure, once the receipts are logged with a timestamp, that is priority: a
+hidden (|x| + a)-byte input was waved through. A receipt itself carries no time, and
+any long benign text gets one, so unlogged it shows little. The lab sees the input. With `--benign-open`, it checks the input is x‖α with α ∈ Σ, which is the
 evasion. It then suggests the `verdict` proof that makes it about `C_G` rather
 than the lab's word.
 

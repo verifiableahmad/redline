@@ -47,6 +47,9 @@ impl Shape {
     /// the circuit from the shape alone, so this must pass before any other method is
     /// called: the widths below are only meaningful (and only free of overflow) within
     /// these limits. They are the limits `Model::validate` puts on real guards.
+    ///
+    /// `Shape.WellFormed` in `lean/Redline/Shape.lean` is this check, and from it the
+    /// Lean proofs derive the room below p that every `act` and pooling division needs.
     pub fn validate(&self) -> Result<(), String> {
         let within = |name: &str, v: usize, lo: usize, hi: usize| {
             if (lo..=hi).contains(&v) { Ok(()) } else { Err(format!("shape: {name} = {v}, expected {lo}..={hi}")) }

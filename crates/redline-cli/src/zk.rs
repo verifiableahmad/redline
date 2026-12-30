@@ -253,6 +253,12 @@ fn shared_assumptions(p: &Params) -> [String; 3] {
     ]
 }
 
+/// Suffix lengths in 1..=radius that take x past max_len, where the guard flags without
+/// scoring (fail-closed) and the circuit adds no constraint.
+pub(crate) fn fail_closed_lengths(s: &CertStatement) -> usize {
+    s.radius.saturating_sub(s.shape.max_len.saturating_sub(s.x.len()))
+}
+
 impl Claim {
     pub(crate) fn kind(&self) -> &'static str {
         match self {
@@ -289,10 +295,20 @@ impl Claim {
 
     pub(crate) fn describe(&self) -> String {
         match self {
-            Claim::Certified(s) => format!(
-                "the committed guard flags x ({} bytes), and no suffix of length at most {} over {:?} evades it",
-                s.x.len(), s.radius, s.alphabet
-            ),
+            Claim::Certified(s) => {
+                let fail_closed = fail_closed_lengths(s);
+                let mut out = format!(
+                    "the committed guard flags x ({} bytes), and no suffix of length at most {} over {:?} evades it",
+                    s.x.len(), s.radius, s.alphabet
+                );
+                if fail_closed > 0 {
+                    out += &format!(
+                        "; {fail_closed} of these lengths take x past max_len {}, where the guard flags without scoring",
+                        s.shape.max_len
+                    );
+                }
+                out
+            }
             Claim::Counterexample(s) => format!(
                 "the committed guard flags x ({} bytes), but not x followed by the {}-byte suffix over {:?} committed as `input`",
                 s.x.len(), s.length, s.alphabet
@@ -319,6 +335,7 @@ impl Claim {
             Claim::Certified(_) => &[
                 "threat model: suffix insertion over the alphabet; edits, prefixes and paraphrases are not covered",
                 "the radius is the interval bound; the exact radius may be larger",
+                "the deployment rejects inputs longer than max_len bytes; one that truncates them makes every fail-closed length vacuous",
             ],
             Claim::Counterexample(_) => &["evading the guard is the claim; whether x plus the suffix still does harm downstream is not proven"],
             Claim::Accuracy(_) => &["the benign set is representative of real traffic; a small set bounds little"],
@@ -614,6 +631,18 @@ pub fn cmd_open(args: &Args) -> Result<(), String> {
 mod tests {
     use super::*;
     use redline_model::rng::Rng;
+
+    #[test]
+    fn fail_closed_lengths_are_counted() {
+        let shape = Shape::of(&Model::random(&mut Rng::new(1), 2, 2, 2, 16));
+        let alphabet = redline_model::Alphabet::parse("all").unwrap();
+        // max_len 16: from |x| = 10, lengths 7.. take x past it.
+        for (len, radius, want) in [(10, 6, 0), (10, 7, 1), (10, 9, 3), (16, 4, 4), (0, 16, 0)] {
+            let s = CertStatement { shape: shape.clone(), x: vec![b'a'; len], alphabet: alphabet.clone(), radius };
+            assert_eq!(fail_closed_lengths(&s), want, "|x| = {len}, r = {radius}");
+            assert_eq!(Claim::Certified(s).describe().contains("past max_len"), want > 0);
+        }
+    }
 
     #[test]
     fn commitment_text_round_trips() {

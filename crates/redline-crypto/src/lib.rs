@@ -3,7 +3,6 @@
 //! None of this is audited or constant-time. It is for research and learning: correct
 //! by test, not hardened against side channels.
 
-pub mod ext;
 pub mod field;
 pub mod merkle;
 pub mod ntt;
@@ -12,7 +11,6 @@ pub mod sha256;
 pub mod transcript;
 pub mod xmss;
 
-pub use ext::Fp3;
 pub use field::Fp;
 pub use sha256::{Digest, sha256};
 

@@ -12,7 +12,6 @@
 //! frame(m) = u64_le(|m|) || m
 //! ```
 
-use crate::ext::Fp3;
 use crate::field::{Fp, P};
 use crate::sha256::{Digest, Sha256};
 
@@ -49,11 +48,6 @@ impl Transcript {
         self.absorb(label, &bytes);
     }
 
-    pub fn absorb_fp3s(&mut self, label: &[u8], xs: &[Fp3]) {
-        let flat: Vec<Fp> = xs.iter().flat_map(|x| x.0).collect();
-        self.absorb_fps(label, &flat);
-    }
-
     pub fn squeeze(&mut self, label: &[u8]) -> Digest {
         let mut h = Sha256::new();
         h.update(&[0x12]);
@@ -80,10 +74,6 @@ impl Transcript {
                 }
             }
         }
-    }
-
-    pub fn challenge_fp3(&mut self, label: &[u8]) -> Fp3 {
-        Fp3([self.challenge_fp(label), self.challenge_fp(label), self.challenge_fp(label)])
     }
 
     /// `count` indices uniform in `0..n`, by rejection sampling against a multiple of n.
@@ -132,7 +122,7 @@ mod tests {
     #[test]
     fn successive_challenges_differ() {
         let mut t = Transcript::new(b"t");
-        let (c1, c2) = (t.challenge_fp3(b"c"), t.challenge_fp3(b"c"));
+        let (c1, c2) = (t.challenge_fp(b"c"), t.challenge_fp(b"c"));
         assert_ne!(c1, c2);
     }
 

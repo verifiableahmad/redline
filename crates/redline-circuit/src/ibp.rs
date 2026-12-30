@@ -272,6 +272,25 @@ mod tests {
         assert!(tested > 10);
     }
 
+    /// The same, with the first uncertified length landing exactly on max_len: it is
+    /// still scored, so claiming it is unsatisfiable. Only longer inputs fail closed.
+    #[test]
+    fn rejects_an_overclaim_at_max_len() {
+        let mut tested = 0;
+        for seed in 0..60 {
+            let (mut model, x, alphabet) = flagged_case(seed);
+            let cert = certify_with(&model, &x, 8, &alphabet, Method::Interval).unwrap();
+            if cert.radius >= 8 {
+                continue;
+            }
+            model.max_len = x.len() + cert.radius + 1;
+            let circuit = build(&statement(&model, &x, &alphabet, cert.radius + 1), Some(&model)).unwrap();
+            assert!(check(&circuit.cs, circuit.assignment.as_ref().unwrap()).is_err(), "seed {seed}");
+            tested += 1;
+        }
+        assert!(tested > 10);
+    }
+
     #[test]
     fn rejects_an_unflagged_prompt() {
         let model = Model::random(&mut Rng::new(3), 2, 3, 3, 16);

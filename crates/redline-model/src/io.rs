@@ -1,5 +1,7 @@
 //! Plain-text model format: one `key value...` line per field, in a fixed order.
-//! Human-diffable, trivially parsed, and the byte string a weight commitment will hash.
+//! Human-diffable and trivially parsed. A weight commitment doesn't hash this text: its
+//! Merkle root binds the weight vector, and the commitment id binds the shape
+//! (`Commitment::id` in redline-cli).
 
 use std::fmt::Write;
 

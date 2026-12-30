@@ -5,9 +5,16 @@
 //! b with every |weight| < 2^b) and enforced in-circuit; all the widths below follow
 //! from it by worst-case arithmetic.
 
-use redline_model::{ACT_MAX, Model};
+use redline_model::{ACT_MAX, MAX_DIM, MAX_LEN, MAX_SHIFT, MAX_WIDTH, Model, PARAM_BOUND};
 
 use crate::gadgets::signed_bits;
+
+/// The largest declared weight bound: |w| <= PARAM_BOUND < 2^MAX_WEIGHT_BITS.
+pub const MAX_WEIGHT_BITS: u32 = PARAM_BOUND.ilog2() + 1;
+
+/// No range check may be wider than this. It leaves a wide margin below p/2 (about
+/// 2^63), so every relation the gadgets check over F_p also holds over the integers.
+pub const MAX_RANGE_BITS: u32 = 48;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shape {
@@ -34,6 +41,28 @@ impl Shape {
             shift1: m.shift1,
             weight_bits: signed_bits(max_abs) - 1, // |w| <= max_abs < 2^weight_bits
         }
+    }
+
+    /// Check a shape that came from outside, such as a commitment file. A verifier builds
+    /// the circuit from the shape alone, so this must pass before any other method is
+    /// called: the widths below are only meaningful (and only free of overflow) within
+    /// these limits. They are the limits `Model::validate` puts on real guards.
+    pub fn validate(&self) -> Result<(), String> {
+        let within = |name: &str, v: usize, lo: usize, hi: usize| {
+            if (lo..=hi).contains(&v) { Ok(()) } else { Err(format!("shape: {name} = {v}, expected {lo}..={hi}")) }
+        };
+        within("width", self.width, 1, MAX_WIDTH)?;
+        within("channels", self.channels, 1, MAX_DIM)?;
+        within("hidden", self.hidden, 1, MAX_DIM)?;
+        within("max_len", self.max_len, self.width, MAX_LEN)?;
+        within("conv_shift", self.conv_shift as usize, 0, MAX_SHIFT as usize)?;
+        within("shift1", self.shift1 as usize, 0, MAX_SHIFT as usize)?;
+        within("weight_bits", self.weight_bits as usize, 0, MAX_WEIGHT_BITS as usize)?;
+        // Implied by the limits above; checked so that raising one can't break the margin.
+        for (name, bits) in [("conv_q", self.conv_q_bits()), ("hidden_q", self.hidden_q_bits()), ("logit", self.logit_bits())] {
+            within(name, bits as usize, 1, MAX_RANGE_BITS as usize)?;
+        }
+        Ok(())
     }
 
     pub fn num_weights(&self) -> usize {
@@ -107,5 +136,60 @@ mod tests {
         let max_z = (1 + 255 * 16) * ((1i64 << 20) - 1);
         assert!(max_z < 1 << (s.logit_bits() - 1));
         assert!(s.logit_bits() < 62, "values must stay far below p/2");
+    }
+
+    fn largest() -> Shape {
+        Shape {
+            width: MAX_WIDTH,
+            channels: MAX_DIM,
+            hidden: MAX_DIM,
+            max_len: MAX_LEN,
+            conv_shift: MAX_SHIFT,
+            shift1: MAX_SHIFT,
+            weight_bits: MAX_WEIGHT_BITS,
+        }
+    }
+
+    #[test]
+    fn validate_accepts_the_limits_and_nothing_past_them() {
+        assert_eq!(largest().validate(), Ok(()));
+        // The widest ranges come with no shift.
+        assert_eq!(Shape { conv_shift: 0, shift1: 0, ..largest() }.validate(), Ok(()));
+        assert_eq!(Shape { width: 1, channels: 1, hidden: 1, max_len: 1, conv_shift: 0, shift1: 0, weight_bits: 0 }.validate(), Ok(()));
+        for (name, bad) in [
+            ("width 0", Shape { width: 0, ..largest() }),
+            ("width", Shape { width: MAX_WIDTH + 1, ..largest() }),
+            ("channels 0", Shape { channels: 0, ..largest() }),
+            ("channels", Shape { channels: MAX_DIM + 1, ..largest() }),
+            ("hidden 0", Shape { hidden: 0, ..largest() }),
+            ("hidden", Shape { hidden: MAX_DIM + 1, ..largest() }),
+            ("max_len < width", Shape { max_len: MAX_WIDTH - 1, ..largest() }),
+            ("max_len", Shape { max_len: MAX_LEN + 1, ..largest() }),
+            ("conv_shift", Shape { conv_shift: MAX_SHIFT + 1, ..largest() }),
+            ("shift1", Shape { shift1: MAX_SHIFT + 1, ..largest() }),
+            ("weight_bits", Shape { weight_bits: MAX_WEIGHT_BITS + 1, ..largest() }),
+        ] {
+            assert!(bad.validate().is_err(), "{name} accepted");
+        }
+    }
+
+    /// Declared by a commitment file, this once overflowed i64 in `hidden_q_bits`.
+    #[test]
+    fn validate_rejects_a_shape_that_would_wrap_the_field() {
+        let s = Shape { width: 3, channels: 32, hidden: 1, max_len: 256, conv_shift: 8, shift1: 12, weight_bits: 52 };
+        assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn shapes_of_valid_models_are_valid() {
+        let mut rng = Rng::new(2);
+        for _ in 0..50 {
+            let width = rng.range(1, 5) as usize;
+            let (c, h) = (rng.range(1, 6) as usize, rng.range(1, 6) as usize);
+            let mut m = Model::random(&mut rng, width, c, h, 32);
+            m.b2 = PARAM_BOUND as i32 * if rng.chance(0.5) { 1 } else { -1 };
+            m.validate().unwrap();
+            assert_eq!(Shape::of(&m).validate(), Ok(()));
+        }
     }
 }

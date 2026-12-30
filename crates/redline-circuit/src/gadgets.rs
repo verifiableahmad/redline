@@ -20,6 +20,7 @@ pub fn signed_bits(max_abs: i64) -> u32 {
 impl Builder {
     /// `nbits` fresh bits holding `value` (least significant first), and their recomposition.
     fn alloc_bits(&mut self, value: Option<i64>, nbits: u32) -> (Vec<Var>, Lc) {
+        // Unreachable from public input: `Shape::validate` caps every width at MAX_RANGE_BITS.
         assert!(nbits <= 62, "range checks are limited to 62 bits");
         let bits: Vec<Var> = (0..nbits).map(|i| self.bit(value.map(|v| (v >> i) & 1 == 1))).collect();
         let mut lc = Lc::zero();

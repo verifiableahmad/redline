@@ -24,7 +24,7 @@ commands:
                [--batch 32] [--width 3] [--channels 16] [--hidden 16] [--max-len 256] [--seed 0]
                [--robust-k 0] [--robust-weight 0.5] [--alphabet all]
   eval         --model PATH --data PATH
-  random-model --out PATH [--seed 0] [--width 3] [--channels 16] [--hidden 16] [--max-len 256]
+  random-model --out PATH [--seed 0] [--width 3] [--channels 16] [--hidden 16] [--max-len 256] [--saturate 0]
   score        --model PATH --text STR
   certify      --model PATH --text STR [--max-suffix 16] [--alphabet all] [--method exact]
   attack       --model PATH --text STR [--max-suffix 16] [--alphabet all] [--restarts 4] [--guided 0] [--seed 0]
@@ -214,13 +214,16 @@ fn eval(args: &Args) -> Result<(), String> {
 
 fn random_model(args: &Args) -> Result<(), String> {
     let mut rng = Rng::new(args.num("seed", 0)?);
-    let model = Model::random(
+    let mut model = Model::random(
         &mut rng,
         args.num("width", 3)?,
         args.num("channels", 16)?,
         args.num("hidden", 16)?,
         args.num("max-len", 256)?,
     );
+    if args.num("saturate", 0u8)? == 1 {
+        saturate(&mut model, &mut rng);
+    }
     model.validate()?;
     let out = args.req("out")?;
     std::fs::write(out, io::to_text(&model)).map_err(|e| format!("{out}: {e}"))?;
@@ -284,6 +287,22 @@ fn prompts(args: &Args) -> Result<Vec<Vec<u8>>, String> {
 
 /// Logits and interval bounds from the Rust implementation, for `lean/Main.lean` to
 /// recompute with the Lean spec.
+/// Scale a random guard's weights up and its shifts down, so most activations clamp at 0
+/// or 255 and the logit is large: the clamp and the sign split carry the result.
+fn saturate(m: &mut Model, rng: &mut Rng) {
+    let scale = |v: &mut Vec<i32>, k: i32| v.iter_mut().for_each(|x| *x *= k);
+    scale(&mut m.table, 256);
+    scale(&mut m.conv_bias, 256);
+    scale(&mut m.w1, 64);
+    scale(&mut m.b1, 512);
+    scale(&mut m.w2, 64);
+    m.conv_shift = 1;
+    m.shift1 = 2;
+    // Centre the logit on hidden units at mid-range, so both verdicts occur.
+    let mid: i64 = m.w2.iter().map(|&w| -(w as i64) * 128).sum::<i64>() + rng.range(-2048, 2048);
+    m.b2 = mid.clamp(-redline_model::PARAM_BOUND, redline_model::PARAM_BOUND) as i32;
+}
+
 fn lean_vectors(args: &Args) -> Result<(), String> {
     use std::fmt::Write;
     let (model, alphabet) = (args.model()?, args.alphabet()?);
@@ -292,7 +311,18 @@ fn lean_vectors(args: &Args) -> Result<(), String> {
     let symbols = alphabet.bytes();
     // "-" for the empty string, so every line has the same number of words.
     let hex = |b: &[u8]| if b.is_empty() { "-".to_string() } else { redline_crypto::sha256::to_hex(b) };
-    let mut out = format!("redline-vectors v0\nalphabet {}\n", hex(&symbols));
+    let mut out = format!("redline-vectors v1\nalphabet {}\n", hex(&symbols));
+    // The committed form, (shape, weights) in commitment order: Lean rebuilds the guard
+    // from it with `modelOf` and checks it against the parsed one.
+    let sh = redline_circuit::shape::Shape::of(&model);
+    writeln!(
+        out,
+        "shape {} {} {} {} {} {} {}",
+        sh.width, sh.channels, sh.hidden, sh.max_len, sh.conv_shift, sh.shift1, sh.weight_bits
+    )
+    .unwrap();
+    let weights: Vec<String> = redline_circuit::weights::values(&model).iter().map(i64::to_string).collect();
+    writeln!(out, "weights {}", weights.join(" ")).unwrap();
     let (mut logits, mut bounds) = (0, 0);
     for x in prompts(args)? {
         // x, its prefixes shorter than one window (padding), and x||alpha for random alpha.
@@ -303,6 +333,12 @@ fn lean_vectors(args: &Args) -> Result<(), String> {
             let suffix: Vec<u8> = (0..len).map(|_| symbols[rng.range(0, symbols.len() as i64 - 1) as usize]).collect();
             inputs.push([x.as_slice(), &suffix].concat());
         }
+        // At max_len and one past it, where the guard fails closed.
+        for len in [model.max_len, model.max_len + 1] {
+            let pad = len.saturating_sub(x.len());
+            let suffix = (0..pad).map(|_| symbols[rng.range(0, symbols.len() as i64 - 1) as usize]);
+            inputs.push(x.iter().copied().chain(suffix).collect());
+        }
         for s in &inputs {
             let z = model.logit(s).map_or("none".into(), |z| z.to_string());
             writeln!(out, "logit {} {z} {}", hex(s), model.flags(s) as u8).unwrap();
@@ -310,7 +346,10 @@ fn lean_vectors(args: &Args) -> Result<(), String> {
         }
         // The certifier's preconditions; the Lean theorem assumes the same ones.
         let Ok(cert) = redline_cert::Certifier::new(&model, &x, &alphabet) else { continue };
-        for k in 1..=d {
+        // Every k up to d, and the lengths where the bound starts failing closed.
+        let edge = model.max_len.saturating_sub(x.len());
+        let ks: std::collections::BTreeSet<usize> = (1..=d).chain([edge, edge + 1]).filter(|&k| k > 0).collect();
+        for k in ks {
             let b = match cert.bound(k) {
                 SuffixBound::FailClosed => "failclosed".to_string(),
                 SuffixBound::Logit { lo, hi } => format!("{lo} {hi}"),

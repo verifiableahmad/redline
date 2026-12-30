@@ -379,7 +379,10 @@ mod tests {
             let cert = Certifier::new(&model, &x, &alphabet).unwrap();
             let Some(mut dp) = cert.exact_sums() else { continue };
             for k in 1..=4 {
-                let Some((s_min, s_max)) = dp.step() else { break };
+                // Some exactly while x||alpha fits in max_len.
+                let step = dp.step();
+                assert_eq!(step.is_some(), x.len() + k <= model.max_len, "k={k}, |x|={}, max_len={}", x.len(), model.max_len);
+                let Some((s_min, s_max)) = step else { break };
                 let all: Vec<Vec<i64>> = all_suffixes(&alphabet, k)
                     .iter()
                     .map(|a| {

@@ -14,6 +14,9 @@
 //!   verifier needs only the commitment, the attestation and the proof.
 //! - reveal (private until disclosure, red teamer): a counterexample suffix and the
 //!   seed of its commitment h. Publishing it lets anyone check it against h.
+//!
+//! What each claim means, and what VALID means, is defined in `lean/Redline/Claims.lean`:
+//! a statement about the shape and weights behind the commitment id.
 
 use std::time::Instant;
 

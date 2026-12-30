@@ -441,8 +441,18 @@ closed by `omega`, Lean's decision procedure for integer arithmetic. It uses onl
 Lean, not Mathlib.
 
 The column bounds are a parameter of the theorem: it only assumes lo ≤ table entry ≤ hi
-for each t in Σ. So it covers both the Rust checker, which uses exact minima, and the
-circuit, which only checks committed bounds.
+for each t in Σ. So it covers the Rust checker, which uses exact minima, and it admits
+the circuit's committed bounds. It covers the checker the circuit is designed to
+compute. That the circuit computes it is proven per gadget and tested as a whole:
+`Redline/Gadgets.lean` shows that each gadget's constraints, which hold mod p, give the
+integer operation when the values have room below p, and `Redline/Shape.lean` shows that
+a shape passing `Shape::validate` gives that room. How the circuits wire the gadgets
+together is not proven.
+
+`Redline/Claims.lean` says what each zero-knowledge claim means, as a statement about
+the shape and weights a commitment fixes. A VALID result means some well-formed shape
+and weights with the attested id satisfy the claim. Two claims on one id are about one
+guard, which is what lets a certificate and an accuracy claim be read together.
 
 What it doesn't prove is that the Rust code computes the same thing as the Lean
 definitions. That's tested: `redline lean-vectors` exports Rust's results and the Lean

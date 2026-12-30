@@ -579,15 +579,29 @@ Lean 4.35, core only (no Mathlib). `lean/README.md` has the details.
       Certified m x σ (m.radius col x d)
   ```
   `Columns.Valid` asks only that lo ≤ table[c][j][t] ≤ hi for t ∈ Σ. That covers the
-  Rust checker's exact extremes (`certify_sound_exact_columns`) and the circuit's
-  committed ones. Axioms: `propext` and `Quot.sound`.
+  Rust checker's exact extremes (`certify_sound_exact_columns`), and makes the circuit's
+  committed bounds admissible: the theorem covers the checker the circuit is designed to
+  compute, and the circuit is tested against it. Axioms: `propext`, `Classical.choice`
+  and `Quot.sound`, pinned for every theorem by `lean/Checks.lean`.
+- Claims (`Redline/Claims.lean`): one `Prop` per claim about a shape and weight vector,
+  over the guard `modelOf s w`. A `VALID` result means: except with the soundness error,
+  some well-formed `s`, full `w` and salts commit to the attested id, and the claim
+  holds of `(s, w)`. The shape is under the existential because the id binds it.
+  `Valid.both`: with a binding commitment, two valid claims on one id hold of one guard.
+- Gadgets (`Redline/Gadgets.lean`, `Redline/Shape.lean`): constraints mod p imply the
+  integer operation for `bits`, `signed_range`, `range`, `floor_shift`, `act`,
+  `floor_div` and `select`, given room below p. `Shape.WellFormed` is
+  `Shape::validate`, and gives the room for every `act` and pooling division.
 - Lemma ladder, as planned: `act` is monotone, then window bounds, pooled sums (split
   three ways, then floor division), the sign-split head, `bound_sound`, and `radius`. It is
   mostly `omega`, plus core `Int` lemmas for multiplication and division.
 - Differential test: `redline lean-vectors` exports logits, verdicts, bounds and
   radii. That includes prefixes shorter than one window and random suffixes.
-  `lean/Main.lean` recomputes them, and `scripts/lean-difftest.sh` runs 27 random
-  models plus any guards given. Both deepset guards agree on every vector.
+  `lean/Main.lean` recomputes them, on the parsed guard and on `modelOf` of the
+  committed form. `scripts/lean-difftest.sh` runs 9 random models, the same 9
+  saturated, over 3 alphabets, plus any guards given, with inputs at and past
+  `max_len`. Both deepset guards agree on every vector. The link assumes i64 never
+  overflows, which `PARAM_BOUND` ensures for loaded guards.
 - Mutation check: 19 planted bugs in the spec and the checker are all caught: 16 by
   the proof, and 3 by the vectors (clamp at 254, pad byte, flag at z = 0). The vectors
   first missed two of the three: random models never saturated, and no input was
@@ -596,8 +610,10 @@ Lean 4.35, core only (no Mathlib). `lean/README.md` has the details.
   for every hidden unit. A closure over a `let` doesn't cache, because the compiler
   moves the `let` inside the closure. `tabulate` now returns an `Array`: from 13 s to 0.08 s
   for 16 bounds.
-- Not in Lean yet: gadget soundness (satisfied constraints imply the reference ops, which needs the
-  no-wraparound bounds of §3.3), the exact DP and the linear relaxation, and Ligero.
+- Not in Lean yet: the circuits as wholes (how they wire the gadgets: window counts,
+  the straddling range, the radius run), which is
+  `Satisfied (ibp s x σ r) w → s.WellFormed → CertifiedClaim s w x σ r`; the exact DP
+  and the linear relaxation; binding of the commitment; and Ligero.
 
 ## 8. Running
 

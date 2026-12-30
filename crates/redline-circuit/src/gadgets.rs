@@ -17,6 +17,9 @@ pub fn signed_bits(max_abs: i64) -> u32 {
     64 - max_abs.unsigned_abs().leading_zeros() + 1
 }
 
+// `lean/Redline/Gadgets.lean` proves each gadget below sound over F_p: its constraints,
+// given room below p, imply the integer operation (`bits_sound`, `signed_range_sound`,
+// `range_sound`, `floor_shift_sound`, `act_sound`, `floor_div_sound`, `select_sound`).
 impl Builder {
     /// `nbits` fresh bits holding `value` (least significant first), and their recomposition.
     fn alloc_bits(&mut self, value: Option<i64>, nbits: u32) -> (Vec<Var>, Lc) {

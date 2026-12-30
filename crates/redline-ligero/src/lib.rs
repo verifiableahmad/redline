@@ -224,8 +224,14 @@ pub(crate) mod protocol {
     /// The proof of work: a nonce whose hash with this point of the transcript has
     /// `bits` leading zero bits. It is absorbed, so the columns depend on it.
     pub fn grind(t: &mut Transcript, bits: u32) -> u64 {
+        first_nonce(t, bits, true)
+    }
+
+    /// The first nonce whose work checks (`ok`) or fails (`!ok`), absorbed as in [`grind`].
+    /// A failing one lets tests make a proof that is right in every way but the work.
+    pub(crate) fn first_nonce(t: &mut Transcript, bits: u32, ok: bool) -> u64 {
         let challenge = t.squeeze(b"pow");
-        let nonce = (0..).find(|&n| pow_ok(&challenge, n, bits)).unwrap();
+        let nonce = (0..).find(|&n| pow_ok(&challenge, n, bits) == ok).unwrap();
         t.absorb(b"pow-nonce", &nonce.to_le_bytes());
         nonce
     }

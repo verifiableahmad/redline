@@ -44,6 +44,8 @@ pub struct Tamper<'a> {
     pub messages: &'a dyn Fn(&mut [Vec<Fp>]),
     pub poly: &'a dyn Fn(TestKind, &mut Vec<Fp>),
     pub observe: &'a dyn Fn(&[Vec<Fp>]),
+    /// Absorb a nonce whose work fails, instead of grinding one that passes.
+    pub skip_work: bool,
 }
 
 impl Default for Tamper<'_> {
@@ -51,7 +53,7 @@ impl Default for Tamper<'_> {
         fn rows(_: &mut [Vec<Fp>]) {}
         fn poly(_: TestKind, _: &mut Vec<Fp>) {}
         fn observe(_: &[Vec<Fp>]) {}
-        Tamper { messages: &rows, poly: &poly, observe: &observe }
+        Tamper { messages: &rows, poly: &poly, observe: &observe, skip_work: false }
     }
 }
 
@@ -164,7 +166,11 @@ pub fn prove_tampered(
         reps.push(RepPolys { code: code_poly, linear, quadratic });
     }
 
-    let nonce = protocol::grind(&mut t, params.pow_bits);
+    let nonce = if tamper.skip_work {
+        protocol::first_nonce(&mut t, params.pow_bits, false)
+    } else {
+        protocol::grind(&mut t, params.pow_bits)
+    };
     let cols = protocol::columns(&mut t, code.n, params.t);
     Ok(Proof {
         root_u: u.root(),

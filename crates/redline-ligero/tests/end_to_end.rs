@@ -110,6 +110,17 @@ fn rejects_a_forged_gate_input_copy() {
     assert_eq!(verify(&SMALL, &cs, &[&wc], b"y=17", &proof), Ok(()));
 }
 
+/// A proof that is right in every way but its proof of work is rejected by the work
+/// check itself: the nonce is absorbed as usual, so the transcript stays consistent.
+#[test]
+fn rejects_a_proof_without_work() {
+    let (cs, a) = toy(true, 3, 5, 4, 17);
+    let a = a.unwrap();
+    let (wc, ws) = commit(SMALL, &a);
+    let lazy = prove_tampered(&SMALL, &cs, &a, &[(&wc, &ws)], b"y=17", &Tamper { skip_work: true, ..Tamper::default() }).unwrap();
+    assert_eq!(verify(&SMALL, &cs, &[&wc], b"y=17", &lazy), Err("the proof of work doesn't check".into()));
+}
+
 /// A prover holding a satisfying witness for *different* weights (a = 4, x = 3) can't
 /// prove against the commitment to a = 3.
 #[test]

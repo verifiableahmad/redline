@@ -57,8 +57,13 @@ fn untrusted_commitment_files_are_refused_without_crashing() {
     lab.write("p", "");
     lab.write("p.att", "");
     let verify = |lab: &Lab| lab.run("verify --commitment bad --attestation p.att --proof p");
-    lab.edit("c", "bad", "params", "params 2 2 1 1 1");
-    verify(&lab).refuses("aren't the ones this verifier accepts");
+    lab.edit("c", "bad", "params", "params 2 2 1 1 1 1");
+    verify(&lab).refuses("below the 128 this verifier accepts");
+    // The review's forgery ran with the old t = 189 and no work: 57 bits.
+    lab.edit("c", "bad", "params", "params 12 2048 2 189 3 0");
+    verify(&lab).refuses("about 57 bits");
+    lab.edit("c", "bad", "params", "params 12 2048 2 361 3");
+    verify(&lab).refuses("expected 6 values");
 
     let real = Shape::of(&lab.model);
     for (what, shape) in [

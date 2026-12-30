@@ -26,7 +26,7 @@ use redline_circuit::verdict::{self, VerdictStatement};
 use redline_circuit::{Assignment, ConstraintSystem, check, weights};
 use redline_crypto::sha256::{Sha256, sha256, to_hex};
 use redline_crypto::{Digest, Fp, os_random};
-use redline_ligero::{Params, Proof, VectorCommitment, VectorSecret, commit_vector, prove, verify};
+use redline_ligero::{Params, Proof, TARGET_BITS, VectorCommitment, VectorSecret, commit_vector, prove, verify};
 use redline_model::{Alphabet, Model};
 
 use crate::Args;
@@ -109,8 +109,8 @@ impl Commitment {
 fn commitment_to_text(c: &Commitment) -> String {
     let (p, s) = (&c.wc.params, &c.shape);
     format!(
-        "redline-commitment v1\nparams {} {} {} {} {}\nshape {} {} {} {} {} {} {}\ncount {}\nroot {}\nid {}\n",
-        p.log_k, p.ell, p.log_blowup, p.t, p.sigma,
+        "redline-commitment v1\nparams {} {} {} {} {} {}\nshape {} {} {} {} {} {} {}\ncount {}\nroot {}\nid {}\n",
+        p.log_k, p.ell, p.log_blowup, p.t, p.sigma, p.pow_bits,
         s.width, s.channels, s.hidden, s.max_len, s.conv_shift, s.shift1, s.weight_bits,
         c.wc.count, to_hex(&c.wc.root), to_hex(&c.id())
     )
@@ -126,10 +126,16 @@ pub(crate) fn commitment_from_text(text: &str) -> Result<Commitment, String> {
         if v.len() == n { Ok(v) } else { Err(format!("{key}: expected {n} values")) }
     };
     let small = |key: &str, v: usize| u32::try_from(v).map_err(|_| format!("{key}: {v} is out of range"));
-    let p = nums("params", 5)?;
-    let params = Params { log_k: small("params", p[0])?, ell: p[1], log_blowup: small("params", p[2])?, t: p[3], sigma: p[4] };
-    if params != Params::DEFAULT {
-        return Err(format!("params {params:?} aren't the ones this verifier accepts ({:?}); others could be too weak to prove anything", Params::DEFAULT));
+    let p = nums("params", 6)?;
+    let params =
+        Params { log_k: small("params", p[0])?, ell: p[1], log_blowup: small("params", p[2])?, t: p[3], sigma: p[4], pow_bits: small("params", p[5])? };
+    params.validate()?;
+    let bits = params.soundness_bits();
+    if bits < TARGET_BITS {
+        return Err(format!("params give about {bits:.0} bits of soundness, below the {TARGET_BITS} this verifier accepts"));
+    }
+    if params.proofs_per_commitment() < 2 {
+        return Err("params leave no proof for a claim beside the recommit reserve".into());
     }
     let s = nums("shape", 7)?;
     let shape = Shape {
@@ -231,13 +237,13 @@ pub enum Claim {
 }
 
 fn shared_assumptions(p: &Params) -> [String; 3] {
-    // The column check catches a matrix a quarter of its positions away from valid.
-    let bits = p.t as f64 * (4.0f64 / 3.0).log2();
     [
         format!(
-            "Ligero soundness: a column check of about 2^-{bits:.0} (t = {} columns at rate 1/{}), per the paper's analysis; unaudited research implementation",
+            "Ligero soundness about {:.0} bits against a prover that grinds (t = {} columns at rate 1/{}, {} bits of work, the original d/4 proximity lemma; docs/PLAN.md §6.2); unaudited research implementation",
+            p.soundness_bits(),
             p.t,
-            1 << p.log_blowup
+            1 << p.log_blowup,
+            p.pow_bits
         ),
         "SHA-256 is collision resistant (commitments, Merkle trees, Fiat-Shamir)".into(),
         "the committed integer model is the deployed guard (binding C_G to a release digest is out of scope)".into(),
@@ -621,7 +627,8 @@ mod tests {
     fn id_binds_every_field() {
         let model = Model::random(&mut Rng::new(1), 2, 2, 2, 16);
         let make = || Commitment { wc: VectorCommitment { params: Params::DEFAULT, root: [7; 32], count: 9 }, shape: Shape::of(&model) };
-        let edits: [fn(&mut Commitment); 14] = [
+        let edits: [fn(&mut Commitment); 15] = [
+            |c| c.wc.params.pow_bits += 1,
             |c| c.wc.params.log_k += 1,
             |c| c.wc.params.ell += 1,
             |c| c.wc.params.log_blowup += 1,

@@ -43,8 +43,8 @@ zero-knowledge claims about a committed guard:
   prove        --claim verdict        --model M --commitment C --secret S (--text STR | --hex HEX) --out PROOF
   verify       --commitment C --attestation PROOF.att --proof PROOF [--new-commitment C2 (recommit)]
   open         --commitment C --attestation PROOF.att --reveal PROOF.reveal
-  (prove writes PROOF, PROOF.att, and for counterexamples the private PROOF.reveal. A commitment allows 9 claims;
-   the 10th opening is a recommit, which moves the weights to a fresh commitment.)
+  (prove writes PROOF, PROOF.att, and for counterexamples the private PROOF.reveal. A commitment allows 4 claims;
+   the 5th opening is a recommit, which moves the weights to a fresh commitment.)
 
 signed receipts from a closed guard (mode 2 counterexamples):
   keygen        --out KEY --secret KEY.secret [--height 10]

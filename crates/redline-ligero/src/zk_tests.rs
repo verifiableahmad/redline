@@ -86,7 +86,7 @@ fn opened_columns_carry_each_rows_randomness() {
     let (wc, ws) = commit_vector(SMALL, weights(&a), [7; 32]).unwrap();
     let (proof, rows) = prove_observed(&cs, &a, &wc, &ws);
     let lay = layout(&cs, &wc);
-    let (_, cols) = replay(&SMALL, &cs, &lay, &[&wc], STATEMENT, &proof);
+    let (_, cols, _) = replay(&SMALL, &cs, &lay, &[&wc], STATEMENT, &proof);
 
     let weight_rows: Vec<Vec<Fp>> = weights(&a).chunks(SMALL.ell).map(|m| without_randomness(&code, m)).collect();
     let data_rows: Vec<Vec<Fp>> = rows[..lay.data_rows].iter().map(|r| without_randomness(&code, r)).collect();
@@ -110,7 +110,7 @@ fn test_polynomials_are_masked() {
     let (wc, ws) = commit_vector(SMALL, weights(&a), [7; 32]).unwrap();
     let (proof, rows) = prove_observed(&cs, &a, &wc, &ws);
     let lay = layout(&cs, &wc);
-    let (challenges, _) = replay(&SMALL, &cs, &lay, &[&wc], STATEMENT, &proof);
+    let (challenges, _, _) = replay(&SMALL, &cs, &lay, &[&wc], STATEMENT, &proof);
     let ext = lay.ext_total();
     let u_coeffs: Vec<Vec<Fp>> = rows.iter().map(|r| code.encode(r).0).collect();
     let all: Vec<&Vec<Fp>> = ws.matrix.coeffs.iter().chain(&u_coeffs).collect();

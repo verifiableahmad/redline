@@ -24,12 +24,14 @@ pub struct RepPolys {
 pub struct Proof {
     pub root_u: Digest,
     pub reps: Vec<RepPolys>,
+    /// The proof-of-work nonce drawn before the columns.
+    pub nonce: u64,
     /// Openings of each external matrix, then of the proof matrix, at the same columns.
     pub open_ext: Vec<Vec<ColumnOpening>>,
     pub open_u: Vec<ColumnOpening>,
 }
 
-const MAGIC: &[u8; 4] = b"RLP1";
+const MAGIC: &[u8; 4] = b"RLP2";
 
 struct Writer(Vec<u8>);
 
@@ -98,6 +100,7 @@ impl Proof {
             w.fps(&r.linear);
             w.fps(&r.quadratic);
         }
+        w.0.extend(self.nonce.to_le_bytes());
         w.u32(self.open_ext.len());
         for list in self.open_ext.iter().chain([&self.open_u]) {
             w.u32(list.len());
@@ -115,6 +118,7 @@ impl Proof {
         let reps = (0..r.u32()?)
             .map(|_| Ok(RepPolys { code: r.fps()?, linear: r.fps()?, quadratic: r.fps()? }))
             .collect::<Result<_, String>>()?;
+        let nonce = u64::from_le_bytes(r.take(8)?.try_into().unwrap());
         let list = |r: &mut Reader| -> Result<Vec<ColumnOpening>, String> { (0..r.u32()?).map(|_| r.opening()).collect() };
         let externals = r.u32()?;
         if externals > 2 {
@@ -125,6 +129,6 @@ impl Proof {
         if !r.0.is_empty() {
             return Err("trailing bytes after proof".into());
         }
-        Ok(Proof { root_u, reps, open_ext, open_u })
+        Ok(Proof { root_u, reps, nonce, open_ext, open_u })
     }
 }

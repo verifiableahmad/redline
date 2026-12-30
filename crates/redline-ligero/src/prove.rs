@@ -164,10 +164,12 @@ pub fn prove_tampered(
         reps.push(RepPolys { code: code_poly, linear, quadratic });
     }
 
+    let nonce = protocol::grind(&mut t, params.pow_bits);
     let cols = protocol::columns(&mut t, code.n, params.t);
     Ok(Proof {
         root_u: u.root(),
         reps,
+        nonce,
         open_ext: externals.iter().map(|(_, s)| cols.iter().map(|&j| s.matrix.open(j)).collect()).collect(),
         open_u: cols.iter().map(|&j| u.open(j)).collect(),
     })

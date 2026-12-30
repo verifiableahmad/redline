@@ -13,7 +13,8 @@ use crate::{Code, Params, VectorCommitment, eval, protocol};
 /// One repetition's challenges: code, linear and quadratic.
 pub(crate) type RepChallenges = (Vec<Fp>, Vec<Fp>, Vec<Fp>);
 
-/// Replay the transcript to recover every challenge and the opened columns.
+/// Replay the transcript to recover every challenge and the opened columns, and check
+/// the proof of work.
 pub(crate) fn replay(
     params: &Params,
     cs: &ConstraintSystem,
@@ -21,7 +22,7 @@ pub(crate) fn replay(
     externals: &[&VectorCommitment],
     statement: &[u8],
     proof: &Proof,
-) -> (Vec<RepChallenges>, Vec<usize>) {
+) -> (Vec<RepChallenges>, Vec<usize>, bool) {
     let ext_total = layout.ext_total();
     let mut t = protocol::start(params, statement, externals, &proof.root_u);
     let mut challenges = Vec::with_capacity(proof.reps.len());
@@ -35,7 +36,8 @@ pub(crate) fn replay(
         t.absorb_fps(b"quadratic-poly", &rep.quadratic);
         challenges.push((r_code, r_lin, r_quad));
     }
-    (challenges, protocol::columns(&mut t, params.n(), params.t))
+    let worked = protocol::check_work(&mut t, params.pow_bits, proof.nonce);
+    (challenges, protocol::columns(&mut t, params.n(), params.t), worked)
 }
 
 /// Check `proof` for the circuit `cs` (rebuilt by the verifier from public data), the
@@ -57,7 +59,10 @@ pub fn verify(params: &Params, cs: &ConstraintSystem, externals: &[&VectorCommit
         return Err("malformed proof".into());
     }
 
-    let (challenges, cols) = replay(params, cs, &layout, externals, statement, proof);
+    let (challenges, cols, worked) = replay(params, cs, &layout, externals, statement, proof);
+    if !worked {
+        return Err("the proof of work doesn't check".into());
+    }
 
     // Openings are the committed columns.
     // A proof made for another statement or commitment was challenged at other columns,

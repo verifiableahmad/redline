@@ -4,8 +4,8 @@ use redline_ligero::{Params, Proof, Tamper, TestKind, VectorCommitment, VectorSe
 use redline_model::rng::Rng;
 use redline_model::{Alphabet, Model};
 
-const SMALL: Params = Params { log_k: 6, ell: 16, log_blowup: 2, t: 20, sigma: 2 };
-const MID: Params = Params { log_k: 8, ell: 128, log_blowup: 2, t: 40, sigma: 2 };
+const SMALL: Params = Params { log_k: 6, ell: 16, log_blowup: 2, t: 20, sigma: 2, pow_bits: 4 };
+const MID: Params = Params { log_k: 8, ell: 128, log_blowup: 2, t: 40, sigma: 2, pow_bits: 4 };
 
 /// weights (a, b); witness x; proves a*x + b = y for public y, and that a bit is boolean.
 fn toy(prover: bool, a: i64, b: i64, x: i64, y: i64) -> (ConstraintSystem, Option<Assignment>) {
@@ -79,6 +79,9 @@ fn rejects_tampering_and_transplants() {
     let mut p = proof.clone();
     p.root_u[0] ^= 1;
     tampered.push(("root", p));
+    let mut p = proof.clone();
+    p.nonce += 1;
+    tampered.push(("nonce", p));
     for (name, p) in tampered {
         assert!(verify(&SMALL, &cs, &[&wc], b"y=17", &p).is_err(), "accepted tampered {name}");
     }

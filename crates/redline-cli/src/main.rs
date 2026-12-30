@@ -2,6 +2,7 @@
 
 mod receipt;
 mod report;
+mod state;
 mod zk;
 
 use std::collections::HashMap;

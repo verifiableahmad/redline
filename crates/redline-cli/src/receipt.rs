@@ -23,6 +23,7 @@ use redline_crypto::xmss::{self, PublicKey, SecretKey, Signature};
 use redline_crypto::{Digest, os_random};
 
 use crate::Args;
+use crate::state::{self, write_private};
 use crate::zk::{alphabet_hex, commitment_from_text, fields, from_hex, get, hex32, num, open_weights, read, write};
 
 // ---------- signing keys ----------
@@ -38,7 +39,7 @@ pub(crate) fn key_from_text(text: &str) -> Result<PublicKey, String> {
 
 fn secret_key_to_text(sk: &SecretKey) -> String {
     format!(
-        "redline-signing-secret v0\nheight {}\nsk-seed {}\nseed {}\nnext {}\n",
+        "redline-signing-secret v1\nheight {}\nsk-seed {}\nseed {}\nnext {}\n",
         sk.height,
         to_hex(&sk.sk_seed),
         to_hex(&sk.seed),
@@ -47,7 +48,7 @@ fn secret_key_to_text(sk: &SecretKey) -> String {
 }
 
 fn secret_key_from_text(text: &str) -> Result<SecretKey, String> {
-    let f = fields(text, "redline-signing-secret v0")?;
+    let f = fields(text, "redline-signing-secret v1")?;
     Ok(SecretKey {
         height: num(&f, "height")?,
         sk_seed: hex32(get(&f, "sk-seed")?)?,
@@ -61,7 +62,7 @@ pub fn cmd_keygen(args: &Args) -> Result<(), String> {
     let (pk, sk) = xmss::keygen(height, os_random(), os_random())?;
     let (out, secret) = (args.req("out")?, args.req("secret")?);
     write(out, key_to_text(&pk))?;
-    write(secret, secret_key_to_text(&sk))?;
+    write_private(secret, &secret_key_to_text(&sk))?;
     println!("signing key {} ({} one-time keys) written to {out}", to_hex(&xmss::key_id(&pk)), sk.capacity());
     println!("secret in {secret}. Keep it private, and never copy it: it holds the signing state.");
     Ok(())
@@ -171,6 +172,8 @@ pub fn cmd_receipt(args: &Args) -> Result<(), String> {
     let c = commitment_from_text(&read(args.req("commitment")?)?)?;
     let o = open_weights(args, &c)?;
     let key_path = args.req("key-secret")?;
+    // Held until the receipt is out, so no other process signs from the same leaf.
+    let _lock = state::lock(key_path)?;
     let mut sk = secret_key_from_text(&read(key_path)?)?;
     let pk = sk.public();
     let input = input_arg(args)?;
@@ -186,13 +189,14 @@ pub fn cmd_receipt(args: &Args) -> Result<(), String> {
         flagged: o.model.flags(&input),
         signature: vec![],
     };
+    // Signing advances the leaf. That is on disk before the signature leaves this function,
+    // so a crash wastes a leaf and never signs with one twice.
     let sig = sk.sign(&r.message())?;
-    // The used leaf is recorded before the signature leaves: a leaf never signs twice.
-    write(key_path, secret_key_to_text(&sk))?;
+    write_private(key_path, &secret_key_to_text(&sk))?;
     r.signature = sig.to_bytes();
     let out = args.req("out")?;
     write(out, r.to_text())?;
-    write(&format!("{out}.open"), format!("redline-receipt-open v0\ninput {}\nsalt {}\n", to_hex(&input), to_hex(&salt)))?;
+    write_private(&format!("{out}.open"), &format!("redline-receipt-open v0\ninput {}\nsalt {}\n", to_hex(&input), to_hex(&salt)))?;
     println!("verdict {} on {} bytes, signed with one-time key {} of {}, written to {out}", verdict_word(r.flagged), r.length, sig.leaf, sk.capacity());
     println!("opening (input and salt) in {out}.open, for the client to keep or publish");
     Ok(())

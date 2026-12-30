@@ -30,6 +30,7 @@ use redline_ligero::{Params, Proof, VectorCommitment, VectorSecret, commit_vecto
 use redline_model::{Alphabet, Model};
 
 use crate::Args;
+use crate::state::{self, write_private};
 
 // ---------- hex and small file helpers ----------
 
@@ -157,7 +158,7 @@ fn weight_values(model: &Model) -> Vec<Fp> {
 }
 
 fn secret_text(seed: &Digest, proofs: usize) -> String {
-    format!("redline-secret v0\nseed {}\nproofs {proofs}\n", to_hex(seed))
+    format!("redline-secret v1\nseed {}\nproofs {proofs}\n", to_hex(seed))
 }
 
 pub fn cmd_commit(args: &Args) -> Result<(), String> {
@@ -167,7 +168,7 @@ pub fn cmd_commit(args: &Args) -> Result<(), String> {
     let c = Commitment { wc, shape: Shape::of(&model) };
     let (out, secret) = (args.req("out")?, args.req("secret")?);
     write(out, commitment_to_text(&c))?;
-    write(secret, secret_text(&seed, 0))?;
+    write_private(secret, &secret_text(&seed, 0))?;
     println!("committed {} weights (|w| < 2^{}) to {out}", c.wc.count, c.shape.weight_bits);
     println!("id {}", to_hex(&c.id()));
     println!(
@@ -189,15 +190,13 @@ pub(crate) struct Opened {
 /// Re-derive the committed weight matrix from the model and secret, and check it.
 pub(crate) fn open_weights(args: &Args, c: &Commitment) -> Result<Opened, String> {
     let model = args.model()?;
-    let f = fields(&read(args.req("secret")?)?, "redline-secret v0")?;
+    let f = fields(&read(args.req("secret")?)?, "redline-secret v1")?;
     let seed = hex32(get(&f, "seed")?)?;
     let (wc, ws) = commit_vector(c.wc.params, &weight_values(&model), seed)?;
     if wc != c.wc || Shape::of(&model) != c.shape {
         return Err("this model and secret don't reproduce the commitment".into());
     }
-    // Secrets written before budget tracking have no count; they are taken as unused.
-    let proofs = if f.iter().any(|(k, _)| k == "proofs") { num(&f, "proofs")? } else { 0 };
-    Ok(Opened { model, ws, seed, proofs })
+    Ok(Opened { model, ws, seed, proofs: num(&f, "proofs")? })
 }
 
 /// Every proof opens t columns of the weight matrix; after `proofs_per_commitment` of
@@ -395,8 +394,16 @@ pub(crate) fn attestation_from_text(text: &str, shape: &Shape) -> Result<Attesta
 
 // ---------- prove ----------
 
+/// A file `prove` writes beside the proof.
+struct Extra {
+    path: String,
+    contents: String,
+    what: &'static str,
+    private: bool,
+}
+
 /// The prover's half of a claim: the circuit with its witness, the committed input, and
-/// files to write beside the proof as (path, contents, what it is).
+/// files to write beside the proof.
 struct Proving {
     claim: Claim,
     cs: ConstraintSystem,
@@ -404,7 +411,7 @@ struct Proving {
     input: Option<(VectorCommitment, VectorSecret)>,
     /// What the attestation's `input` line names (see [`Attestation::input`]).
     input_name: Option<Digest>,
-    files: Vec<(String, String, &'static str)>,
+    files: Vec<Extra>,
 }
 
 fn build_certified(args: &Args, c: &Commitment, model: &Model) -> Result<Proving, String> {
@@ -443,7 +450,7 @@ fn build_counterexample(args: &Args, c: &Commitment, model: &Model) -> Result<Pr
         claim: Claim::Counterexample(st),
         input_name: Some(h.root),
         input: Some((h, hs)),
-        files: vec![(path, reveal, "suffix and its commitment seed (private; publish it to disclose)")],
+        files: vec![Extra { path, contents: reveal, what: "suffix and its commitment seed (private; publish it to disclose)", private: true }],
     })
 }
 
@@ -473,15 +480,17 @@ fn build_recommit(args: &Args, c: &Commitment, model: &Model) -> Result<Proving,
     let (wc, ws) = commit_vector(c.wc.params, &weight_values(model), seed)?;
     let new = Commitment { wc: wc.clone(), shape: c.shape.clone() };
     let files = vec![
-        (args.req("new-commitment")?.to_string(), commitment_to_text(&new), "the new commitment (public)"),
+        Extra { path: args.req("new-commitment")?.into(), contents: commitment_to_text(&new), what: "the new commitment (public)", private: false },
         // The recommit proof itself opens the new commitment once.
-        (args.req("new-secret")?.to_string(), secret_text(&seed, 1), "its secret (private)"),
+        Extra { path: args.req("new-secret")?.into(), contents: secret_text(&seed, 1), what: "its secret (private)", private: true },
     ];
     Ok(Proving { cs, assignment: a.unwrap(), claim: Claim::Recommit(st), input_name: Some(new.id()), input: Some((wc, ws)), files })
 }
 
 pub fn cmd_prove(args: &Args) -> Result<(), String> {
     let c = commitment_from_text(&read(args.req("commitment")?)?)?;
+    // Held to the end, so no other process proves from the same count.
+    let _lock = state::lock(args.req("secret")?)?;
     let o = open_weights(args, &c)?;
     let start = Instant::now();
     let p = match args.req("claim")? {
@@ -498,7 +507,7 @@ pub fn cmd_prove(args: &Args) -> Result<(), String> {
     }
     let built = start.elapsed();
     // Count the opening before making it: a crash after this overcounts, never under.
-    write(args.req("secret")?, secret_text(&o.seed, o.proofs + 1))?;
+    write_private(args.req("secret")?, &secret_text(&o.seed, o.proofs + 1))?;
     let mut externals = vec![(&c.wc, &o.ws)];
     if let Some((h, hs)) = &p.input {
         externals.push((h, hs));
@@ -512,9 +521,9 @@ pub fn cmd_prove(args: &Args) -> Result<(), String> {
     println!("circuit: {}", p.cs.summary());
     println!("proved in {:.2?} (circuit {built:.2?}); proof {} KB in {out}, attestation in {out}.att", start.elapsed(), bytes.len() / 1024);
     println!("claim: {}", att.claim.describe());
-    for (path, contents, what) in &p.files {
-        write(path, contents)?;
-        println!("{what}: {path}");
+    for f in &p.files {
+        if f.private { write_private(&f.path, &f.contents)? } else { write(&f.path, &f.contents)? }
+        println!("{}: {}", f.what, f.path);
     }
     let (budget, used) = (c.wc.params.proofs_per_commitment(), o.proofs + 1);
     println!("budget: this commitment has been opened {used} of {budget} times; {} more claims before a recommit", (budget - 1).saturating_sub(used));
